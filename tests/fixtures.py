@@ -106,6 +106,51 @@ def mutate_banned_term(sandbox):
         fh.write("\n三句话沟通是本规范的推荐做法。\n")
 
 
+def mutate_source_tag_wordplay(sandbox):
+    """An ordinary word '引用' must not exempt a clause from the term gate."""
+    path = sandbox / ZH_FORMAL_MD
+    text = path.read_text(encoding="utf-8")
+    anchor = "**【必须】** 转换台账必须通过转换台账 Schema 校验"
+    assert anchor in text, "normative anchor missing in sandbox"
+    path.write_text(
+        text.replace(anchor,
+                     "**【必须】** PhantomToken2026 必须校验，详见引用章节", 1),
+        encoding="utf-8")
+
+
+def mutate_field_row_drift(sandbox):
+    """Add a protocol field row on the Markdown side only.
+
+    Clause comparison cannot see this: a field row is not a clause. The field
+    check exists so that a field added to one track and forgotten in the other
+    fails instead of shipping as an unimplementable contract.
+    """
+    path = sandbox / ZH_FORMAL_MD
+    text = path.read_text(encoding="utf-8")
+    anchor = "| `fitness_tier` | 枚举 |"
+    assert anchor in text, "field-table anchor missing in sandbox"
+    line = text.splitlines()
+    idx = next(i for i, l in enumerate(line) if l.startswith(anchor))
+    line.insert(idx + 1, "| `phantom_field_2026` | 对象 | 仅 MD 侧存在的字段 | 制造漂移 | 用例 |")
+    path.write_text("\n".join(line) + "\n", encoding="utf-8")
+
+
+def mutate_ghost_schema_path(sandbox):
+    """A backticked path that does not exist must still be an undefined token.
+
+    Guards the path exemption in check_term_whitelist: exempting real artefacts
+    is convenience, exempting invented ones would be a hole.
+    """
+    path = sandbox / ZH_FORMAL_MD
+    text = path.read_text(encoding="utf-8")
+    anchor = "**【必须】** 转换台账必须通过转换台账 Schema 校验"
+    assert anchor in text, "normative anchor missing in sandbox"
+    path.write_text(
+        text.replace(anchor,
+                     "**【必须】** 契约见 `schemas/ghost-9.9.schema.json` 且必须校验", 1),
+        encoding="utf-8")
+
+
 def mutate_dualformat_drift(sandbox):
     """Add a clause on the Markdown side only; the HTML side is left intact."""
     path = sandbox / ZH_FORMAL_MD
@@ -178,6 +223,75 @@ def mutate_retired_still_cerebellar(sandbox):
     _replace_experience(sandbox, change)
 
 
+def _replace_marked(sandbox, marker, mutate, name=ZH_DEBUG_MD):
+    """Locate the JSON block carrying `marker` and apply a mutation in place.
+
+    PAW and promotion bundles live in the DEBUG track only (they are design
+    records, not release content), so these cases target that file explicitly.
+    """
+    path = sandbox / name
+    text = path.read_text(encoding="utf-8")
+    raw = next(b for b in JSON_BLOCK.findall(text) if marker in b)
+    obj = json.loads(raw)
+    mutate(obj)
+    replacement = json.dumps(obj, ensure_ascii=False, indent=2)
+    assert text.count(raw) == 1, f"{marker} block is not unique in sandbox"
+    path.write_text(text.replace(raw, replacement, 1), encoding="utf-8")
+
+
+def mutate_paw_decision_layer(sandbox):
+    """A weight bundle promoted from ranking to deciding: role inversion."""
+    def change(obj):
+        obj["layer"] = "DECISION"
+    _replace_marked(sandbox, '"paw_version"', change)
+
+
+def mutate_paw_hardware_native(sandbox):
+    """Reduction order left to the FPU: identical inputs may differ across hosts."""
+    def change(obj):
+        obj["weights"]["reduction_order"] = "hardware_native"
+    _replace_marked(sandbox, '"paw_version"', change)
+
+
+def mutate_paw_collision_reuse(sandbox):
+    """A tag collision reuses the cached verdict instead of degrading to a miss."""
+    def change(obj):
+        obj["tag_space"]["collision_policy"] = "REUSE_ON_COLLISION"
+    _replace_marked(sandbox, '"paw_version"', change)
+
+
+def mutate_paw_d0_reachable(sandbox):
+    """D0 dropped from the forbidden scopes: probabilistic ranking touches the immovable layer."""
+    def change(obj):
+        obj["forbidden_scopes"] = ["D1"]
+    _replace_marked(sandbox, '"paw_version"', change)
+
+
+def mutate_promotion_delegated_d1(sandbox):
+    """A delegated gate tries to close a promotion that may decide D1."""
+    def change(obj):
+        obj["target_scope"] = ["D1"]
+        obj["human_endorsement"]["scope"] = ["D1"]
+        obj["decided_by"] = "delegated_gate"
+    _replace_marked(sandbox, '"promotion_version"', change)
+
+
+def mutate_promotion_duplicate_trace(sandbox):
+    """The same trace replayed N times masquerading as N independent reproductions."""
+    def change(obj):
+        first = obj["reproductions"][0]["trace_ref"]
+        for rep in obj["reproductions"][1:]:
+            rep["trace_ref"] = first
+    _replace_marked(sandbox, '"promotion_version"', change)
+
+
+def mutate_promotion_unquenched(sandbox):
+    """Canary never passed, yet the experience claims promotion."""
+    def change(obj):
+        obj["quench"]["criteria_passed"] = False
+    _replace_marked(sandbox, '"promotion_version"', change)
+
+
 # id -> gate command (relative to sandbox/tools), expected rc, must-appear evidence
 GATE_COMMANDS = {
     "payload": ["validate_ntp.py"],
@@ -231,6 +345,27 @@ CASES = [
         "mutate": mutate_banned_term,
     },
     {
+        "id": "ghost_schema_path",
+        "description": "伪造的契约路径不被路径豁免，仍须判为未定义术语",
+        "gate": "whitelist", "expect": 1,
+        "evidence": "undefined token 'schemas/ghost-9.9.schema.json'",
+        "mutate": mutate_ghost_schema_path,
+    },
+    {
+        "id": "field_row_drift",
+        "description": "字段定义表仅 MD 侧新增一行，条款比对看不见，字段比对必须报漂移",
+        "gate": "dualformat", "expect": 1,
+        "evidence": "[FIELD-MD-ONLY] phantom_field_2026",
+        "mutate": mutate_field_row_drift,
+    },
+    {
+        "id": "source_tag_wordplay",
+        "description": "句中出现普通词「引用」不得整条豁免术语门禁",
+        "gate": "whitelist", "expect": 1,
+        "evidence": "undefined token 'PhantomToken2026'",
+        "mutate": mutate_source_tag_wordplay,
+    },
+    {
         "id": "dualformat_drift",
         "description": "MD 侧新增条款而 HTML 未同步",
         "gate": "dualformat", "expect": 1,
@@ -278,5 +413,54 @@ CASES = [
         "gate": "payload", "expect": 1,
         "evidence": "retired experience must fall back to L1",
         "mutate": mutate_retired_still_cerebellar,
+    },
+    {
+        "id": "paw_decision_layer",
+        "description": "微权重试图从排序层升为判决层，角色越界必须被拒",
+        "gate": "payload", "expect": 1,
+        "evidence": "weights may only rank candidates",
+        "mutate": mutate_paw_decision_layer,
+    },
+    {
+        "id": "paw_hardware_native",
+        "description": "归约序交给硬件，跨机器不可位级复现，必须被拒",
+        "gate": "payload", "expect": 1,
+        "evidence": "hardware_native lets the FPU pick",
+        "mutate": mutate_paw_hardware_native,
+    },
+    {
+        "id": "paw_collision_reuse",
+        "description": "极标记碰撞后复用旧结论，静默误判必须被拒",
+        "gate": "payload", "expect": 1,
+        "evidence": "must degrade to a miss",
+        "mutate": mutate_paw_collision_reuse,
+    },
+    {
+        "id": "paw_d0_reachable",
+        "description": "禁止域缺少 D0，概率排序可触达不可变层，必须被拒",
+        "gate": "payload", "expect": 1,
+        "evidence": "D0 must be listed",
+        "mutate": mutate_paw_d0_reachable,
+    },
+    {
+        "id": "promotion_delegated_d1",
+        "description": "授权门禁试图关闭可裁决 D1 的升格，人签不可代理必须被拒",
+        "gate": "payload", "expect": 1,
+        "evidence": "delegated_gate may never close",
+        "mutate": mutate_promotion_delegated_d1,
+    },
+    {
+        "id": "promotion_duplicate_trace",
+        "description": "同一条轨迹重放三次冒充三次独立复现，必须被拒",
+        "gate": "payload", "expect": 1,
+        "evidence": "must be independent traces",
+        "mutate": mutate_promotion_duplicate_trace,
+    },
+    {
+        "id": "promotion_unquenched",
+        "description": "金丝雀未通过却声称淬火完成，必须被拒",
+        "gate": "payload", "expect": 1,
+        "evidence": "an unquenched experience may not be promoted",
+        "mutate": mutate_promotion_unquenched,
     },
 ]

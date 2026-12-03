@@ -3,16 +3,16 @@
 """ANE document gates: JSON Schema subset validator, ANS-1 canonicalization, banned-term gate.
 
 Usage:
-  python tools/validate_ntp.py                       # validate all NTP/IOP/conversion/experience payloads
+  python tools/validate_ntp.py                       # validate all NTP/IOP/conversion/experience/PAW/promotion payloads
   python tools/validate_ntp.py terms                 # banned-term gate on all tracks + READMEs
   python tools/validate_ntp.py --schema PATH --docs PATH [PATH ...]
   python tools/validate_ntp.py canonicalize FILE.json  # print ANS-1 form and sha256 digest
 
 Exit code 0 = all checks pass (CI gate), 1 = at least one failure.
 
-Supported JSON Schema keywords (the subset used by schemas/ntp-1.1.schema.json):
+Supported JSON Schema keywords (the subset used by schemas/*.schema.json):
   type, const, enum, pattern, minimum, maximum, minLength, minItems, maxItems,
-  items, required, properties, additionalProperties, oneOf, $ref (#/$defs/...).
+  uniqueItems, items, required, properties, additionalProperties, oneOf, $ref (#/$defs/...).
 """
 import argparse
 import hashlib
@@ -25,6 +25,8 @@ DEFAULT_SCHEMA = pathlib.Path(__file__).resolve().parent.parent / "schemas" / "n
 DEFAULT_IOP_SCHEMA = pathlib.Path(__file__).resolve().parent.parent / "schemas" / "iop-1.0.schema.json"
 DEFAULT_CONVERSION_SCHEMA = pathlib.Path(__file__).resolve().parent.parent / "schemas" / "conversion-1.0.schema.json"
 DEFAULT_EXPERIENCE_SCHEMA = pathlib.Path(__file__).resolve().parent.parent / "schemas" / "experience-1.0.schema.json"
+DEFAULT_PAW_SCHEMA = pathlib.Path(__file__).resolve().parent.parent / "schemas" / "paw-1.0.schema.json"
+DEFAULT_PROMOTION_SCHEMA = pathlib.Path(__file__).resolve().parent.parent / "schemas" / "promotion-1.0.schema.json"
 DEFAULT_BANNED = pathlib.Path(__file__).resolve().parent.parent / "schemas" / "banned-terms.json"
 DEFAULT_DOCS = [
     "ANE规范-AI原生软件生命体工程范式-DEBUG开发版.md",
@@ -101,6 +103,14 @@ class Validator:
                 errors.append(f"{path}: array shorter than {schema['minItems']}")
             if "maxItems" in schema and len(inst) > schema["maxItems"]:
                 errors.append(f"{path}: array longer than {schema['maxItems']}")
+            if schema.get("uniqueItems") is True:
+                seen = []
+                for i, item in enumerate(inst):
+                    key = json.dumps(item, sort_keys=True, ensure_ascii=False)
+                    if key in seen:
+                        errors.append(f"{path}[{i}]: duplicate item {key} (uniqueItems)")
+                    else:
+                        seen.append(key)
             if "items" in schema:
                 for i, item in enumerate(inst):
                     self._check(item, schema["items"], f"{path}[{i}]", errors)
@@ -156,6 +166,9 @@ CONVERSION_DIGEST = "conversion_digest"
 
 EXPERIENCE_MARKER = "experience_version"
 EXPERIENCE_DIGEST = "experience_digest"
+
+PAW_MARKER = "paw_version"
+PROMOTION_MARKER = "promotion_version"
 
 
 def experience_semantics(inst):
@@ -250,14 +263,115 @@ def conversion_semantics(inst):
     return errors
 
 
+def paw_semantics(inst):
+    """Cross-field rules that keep a micro-weight bundle from silently becoming a judge.
+
+    A Schema can check that layer is one of two strings; it cannot know that one of
+    them is a role inversion. These six checks encode 4.7: weights may propose, the
+    symbolic layer must dispose, and nothing probabilistic may sit under D0/D1.
+    """
+    errors = []
+    if inst.get("layer") != "RANKING_ONLY":
+        errors.append("$.layer: weights may only rank candidates; a bundle that renders "
+                      "the decision replaces determinism with a float (4.7)")
+
+    scopes = set(inst.get("forbidden_scopes", []))
+    for grade in ("D0", "D1"):
+        if grade not in scopes:
+            errors.append(f"$.forbidden_scopes: {grade} must be listed; probabilistic "
+                          "ranking must never be reachable from the immovable grades (4.7)")
+
+    weights = inst.get("weights", {})
+    if weights.get("reduction_order") == "hardware_native":
+        errors.append("$.weights.reduction_order: hardware_native lets the FPU pick the "
+                      "summation order, so identical inputs can yield different bits across "
+                      "hosts — replayability is lost (4.7)")
+
+    equiv = inst.get("shadow_equivalence", {})
+    if equiv.get("false_negatives", 0) > 0:
+        errors.append("$.shadow_equivalence.false_negatives: a single miss means the "
+                      "winning rule never reached the symbolic layer — that is a silent "
+                      "wrong answer, not a slowdown (4.7)")
+    if equiv.get("recall", 0) < 0.999:
+        errors.append("$.shadow_equivalence.recall: must be >=0.999; below that the bundle "
+                      "is not a router, it is a filter that drops correct answers (4.7)")
+
+    if inst.get("fallback") == "none":
+        errors.append("$.fallback: no fallback turns a bundle outage into an organ outage (4.7)")
+
+    if inst.get("tag_space", {}).get("collision_policy") == "REUSE_ON_COLLISION":
+        errors.append("$.tag_space.collision_policy: a collision must degrade to a miss and "
+                      "re-enter full evaluation; reusing a verdict across a collision is a "
+                      "silent misjudgement (4.8)")
+
+    created, review = inst.get("created_at", ""), inst.get("review_after", "")
+    if created and review and review <= created:
+        errors.append("$.review_after: must be later than created_at")
+    return errors
+
+
+def promotion_semantics(inst):
+    """Cross-field rules that make "hardening an experience" auditable rather than ceremonial.
+
+    Encodes 4.9: N reproductions with matching reasons, human endorsement wherever
+    D0/D1 is touched, a quench verdict backed by a regression artefact, and a rollback
+    plan that exists before the rule does.
+    """
+    errors = []
+    reps = inst.get("reproductions", [])
+    mismatched = [i for i, r in enumerate(reps) if r.get("outcome") != "MATCH"]
+    if mismatched:
+        errors.append(f"$.reproductions[{mismatched[0]}]: every reproduction must be MATCH; "
+                      "an experience that still disagrees with itself is not stable (4.5)")
+    traces = [r.get("trace_ref") for r in reps]
+    if len(set(traces)) != len(traces):
+        errors.append("$.reproductions: the N reproductions must be independent traces; "
+                      "replaying one trace N times is one observation, not N")
+
+    scope = set(inst.get("target_scope", []))
+    endorsement = inst.get("human_endorsement")
+    if scope & {"D0", "D1"}:
+        if not endorsement:
+            errors.append("$.human_endorsement: a rule that may decide D0/D1 requires a "
+                          "named human endorser; no delegated gate may sign for it (4.9)")
+        elif not scope.issubset(set(endorsement.get("scope", []))):
+            errors.append("$.human_endorsement.scope: the endorser's accepted scope must "
+                          "cover target_scope — responsibility cannot be broader than consent")
+
+    if inst.get("target_level") in ("L3", "L4", "L5") and not scope:
+        errors.append("$.target_scope: L3 and above must declare the grades the rule may "
+                      "decide; a state machine with no declared scope decides everything (4.6)")
+
+    quench = inst.get("quench", {})
+    if quench.get("criteria_passed") is not True:
+        errors.append("$.quench.criteria_passed: an unquenched experience may not be promoted; "
+                      "canary results are evidence, optimism is not (4.9)")
+    if not quench.get("regression_digest"):
+        errors.append("$.quench.regression_digest: a promotion without a regression artefact "
+                      "is folklore (4.9)")
+
+    if inst.get("decided_by") == "delegated_gate" and scope & {"D0", "D1"}:
+        errors.append("$.decided_by: delegated_gate may never close a D0/D1-scoped promotion (4.9)")
+
+    created, review = inst.get("created_at", ""), inst.get("review_after", "")
+    if created and review and review <= created:
+        errors.append("$.review_after: must be later than created_at")
+    return errors
+
+
 def classify(inst):
-    """Route a JSON object to the right schema: NTP, IOP kind, conversion, or experience."""
+    """Route a JSON object to the right schema: NTP, IOP kind, conversion, experience,
+    PAW bundle, or promotion bundle."""
     if "ntp_version" in inst:
         return "ntp", None
     if CONVERSION_MARKER in inst:
         return "conversion", None
     if EXPERIENCE_MARKER in inst:
         return "experience", None
+    if PAW_MARKER in inst:
+        return "paw", None
+    if PROMOTION_MARKER in inst:
+        return "promotion", None
     for kind, marker in IOP_MARKERS:
         if marker in inst:
             return "iop", kind
@@ -388,6 +502,8 @@ def main():
     }
     conversion_validator = Validator(json.loads(DEFAULT_CONVERSION_SCHEMA.read_text(encoding="utf-8")))
     experience_validator = Validator(json.loads(DEFAULT_EXPERIENCE_SCHEMA.read_text(encoding="utf-8")))
+    paw_validator = Validator(json.loads(DEFAULT_PAW_SCHEMA.read_text(encoding="utf-8")))
+    promotion_validator = Validator(json.loads(DEFAULT_PROMOTION_SCHEMA.read_text(encoding="utf-8")))
     failures = 0
     total = 0
     digests = 0
@@ -409,6 +525,7 @@ def main():
             except json.JSONDecodeError as e:
                 if ("ntp_version" in raw or CONVERSION_MARKER in raw
                         or EXPERIENCE_MARKER in raw
+                        or PAW_MARKER in raw or PROMOTION_MARKER in raw
                         or any(m in raw for _, m in IOP_MARKERS)):
                     failures += 1
                     print(f"[FAIL] {p.name} block#{i}: invalid JSON: {e}")
@@ -424,6 +541,10 @@ def main():
                 target = conversion_validator
             elif kind == "experience":
                 target = experience_validator
+            elif kind == "paw":
+                target = paw_validator
+            elif kind == "promotion":
+                target = promotion_validator
             else:
                 target = iop_validators[sub]
             errors = target.validate(inst)
@@ -431,6 +552,10 @@ def main():
                 errors += conversion_semantics(inst)
             elif kind == "experience":
                 errors += experience_semantics(inst)
+            elif kind == "paw":
+                errors += paw_semantics(inst)
+            elif kind == "promotion":
+                errors += promotion_semantics(inst)
             if errors:
                 failures += 1
                 print(f"[FAIL] {p.name} block#{i} ({kind}/{sub or '-'}):")

@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>ANE 规范 v0.12.0 · AI 原生软件生命体工程范式白皮书（正式发布版）</title>
+<title>ANE 规范 v0.12.0 · AI 原生软件生命体工程范式白皮书</title>
 <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
 <style>
   :root{
@@ -130,7 +130,7 @@
 <div class="layout">
 <aside>
   <div class="brand">AI Native Engineering</div>
-  <h1>ANE 规范 v0.12.0</h1>
+  <h1>ANE 规范 v0.13.0</h1>
   <div class="ver">AI 原生软件生命体工程范式 · 创建人 冯磊 · 正式发布版</div>
   <nav>
     <div class="grp">总纲</div>
@@ -209,7 +209,7 @@
   <p class="subtitle">ANE = <b>AI Native Engineering</b>。一套融合经典控制论（静态 / 小脑）与现代人工智能（动态 / 大脑）的通用范式。它把 AI 从"被使用"变为"被驾驭"，适用于一切构建 AI 原生软件的系统与团队，不绑定任何具体产品或框架。</p>
   <div class="meta">
     <span><b>创建人</b> 冯磊 · 原创范式与首席架构设计</span>
-    <span><b>版本</b> v0.12.0 · 正式发布版</span>
+    <span><b>版本</b> v0.12.0（第十四轮 · 小脑经验准入与过程沉淀）</span>
     <span><b>日期</b> 2026-11-21</span>
     <span><b>状态</b> 正式发布版</span>
   </div>
@@ -492,7 +492,7 @@ flowchart LR
       <tr><td><b>L2</b></td><td>判别式（特征表达式 → 分支）</td><td>可单测</td><td>正反例集全过</td><td>中</td></tr>
       <tr><td><b>L3</b></td><td>操作序列 / 状态机（前置条件、步骤、后置断言、回滚点）</td><td>可执行、可回滚</td><td>≥3 次独立复现 + 回滚演练通过</td><td>窄</td></tr>
       <tr><td><b>L4</b></td><td>常量表（纯查表，零逻辑）</td><td>可执行、零推理</td><td>L3 运行一周期无例外分支</td><td>很窄</td></tr>
-      <tr><td><b>L5</b></td><td>编译固化（进入静态底座）</td><td>与代码同级</td><td>L4 全量回归 + 人类签名</td><td>最窄</td></tr>
+      <tr><td><b>L5</b></td><td>编译固化（L5a 表化 / L5b 权重化）</td><td>与代码同级</td><td>L4 全量回归 + 人类签名</td><td>最窄</td></tr>
     </tbody>
   </table></div>
   <div class="mermaid">
@@ -501,7 +501,7 @@ flowchart LR
     L1 -->|正反例全过| L2["L2 判别式<br/>可单测"]
     L2 -->|多次复现+回滚演练| L3["L3 操作序列<br/>可执行可回滚"]
     L3 -->|一周期无例外| L4["L4 常量表<br/>零推理"]
-    L4 -->|全量回归+人工签名| L5["L5 编译固化<br/>进入静态底座"]
+    L4 -->|全量回归+人工签名| L5["L5 编译固化<br/>表化或权重化"]
     L2 -.探针报警.-> L1
     L3 -.探针报警.-> L1
     L4 -.探针报警.-> L1
@@ -511,6 +511,170 @@ flowchart LR
   <div class="callout warn"><span class="lbl">规范性等级</span><b>【禁止】</b> 跨级升格：从 L0 直接写成 L3 状态机，等于把一次巧合固化成流程。每次升格必须持有上一级的通过证据（<code>previous_level_evidence</code>），缺失即判污染。</div>
   <div class="callout warn"><span class="lbl">规范性等级</span><b>【必须】</b> 级别与适用域同步收窄：L3 以上必须登记 <code>scope_of_validity</code>（适用域），越界即错判。级别越高，允许声明的适用域越窄。</div>
   <div class="callout warn"><span class="lbl">规范性等级</span><b>【必须】</b> 失效回退到 L1，不回 L0：失效探针报警时，回退目标是可重放轨迹，而不是原始文本——因为只有能重放，才能判定"是规则错了"还是"是世界变了"。回到 L0 等于放弃定位能力。</div>
+
+  <h3>4.7 权重化小脑：允许提议，禁止判决</h3>
+  <p>业界近年流行一个诱人的说法：把规则库离线训练成几十 MB 的神经权重，用一次前向推理替掉整棵 if-else 判定树，从而拿到"毫秒级 + 零 Token"。这个说法在<strong>吞吐</strong>上成立，在<strong>确定性</strong>上不成立。本节要做的不是拒绝它，而是把它裁到唯一合法的尺寸。</p>
+  <p>先把冲突说清楚：</p>
+  <ul>
+    <li>权重前向推理的产物是一个浮点分数，<strong>它不知道自己是错的</strong>。规则命中时你可以问"命中哪一条、为什么"；权重命中时你只能问"分数多少"。</li>
+    <li>浮点归约顺序不唯一。同一份权重、同一份输入，在不同 SIMD 宽度或不同归约树上会得到不同的最低位，<strong>跨机器无法逐字节复现</strong>，而 replay 是硬要求。</li>
+    <li>最要命的是它违反零推测：一条不存在的规则被权重"猜"出一个结论，在台账里与"规则命中"长得一模一样。</li>
+  </ul>
+  <p>由此得出一条不可让渡的分工：<strong>权重只负责把 N 条候选缩到 k 条，判决必须由符号层在 k 条上做出。</strong>业内把这叫"神经提议、符号判决"，在本规范里它是唯一合法形态。</p>
+  <div class="tw"><table>
+    <thead><tr><th>硬边界</th><th>要求</th><th>判定方式</th></tr></thead>
+    <tbody>
+      <tr><td><b>【禁止】权重判决</b></td><td><code>layer</code> 只允许 <code>RANKING_ONLY</code>；出现 <code>DECISION</code> 即判角色越界，无论准确率多高</td><td>清单门禁：<code>layer</code> 非 <code>RANKING_ONLY</code> 一律拒收（<code>schemas/paw-1.0.schema.json</code>）</td></tr>
+      <tr><td><b>【禁止】触碰不可变层</b></td><td><code>forbidden_scopes</code> 必须同时含 <code>D0</code> 与 <code>D1</code>；概率排序永不作为这两级的裁决入口</td><td>清单门禁：缺任一等级即拒</td></tr>
+      <tr><td><b>【必须】位级可复现</b></td><td>量化到 <code>int8</code> / <code>int4</code>，归约序固定为 <code>fixed_sequential</code> 或 <code>fixed_pairwise</code>；<code>hardware_native</code> 一律判不可复现</td><td>双机同输入比对，产物摘要须一致（<code>weights.determinism_evidence</code>）</td></tr>
+      <tr><td><b>【必须】零漏候选</b></td><td>黄金集上 <code>false_negatives</code> 必须为 0，<code>recall</code> ≥ 0.999</td><td>影子等价测试：正确规则必须落在 <code>top_k</code> 之内</td></tr>
+      <tr><td><b>【必须】降级可行</b></td><td><code>fallback</code> 不得为 <code>none</code>；bundle 不可用、过期或极标记未命中时，必须回落到纯符号全量扫描</td><td>断 bundle 演练：屏蔽权重后常规用例通过率不下降</td></tr>
+    </tbody>
+  </table></div>
+  <p>第三条值得单独强调：<strong>top-k 漏掉的规则，符号层永远不会知道自己漏了。</strong>排序层没有"我不确定"这个输出——它只会安静地给出 k 个候选。所以漏候选不是变慢，是<strong>静默错判</strong>。</p>
+  <div class="callout warn"><span class="lbl">规范性等级</span><b>【必须】</b> 全量兜底开关：当 <code>top_k</code> 内所有候选经符号层判定均不命中时，实现必须回落到全量规则扫描，而不是直接抛 <code>UnknownSignal</code>。理由：排序层漏召回与"确实无规则"在现象上完全同形，只有全量扫描能把两者分开。</div>
+  <p><strong>PAW 不是新器官，是 L5 的第二种形态。</strong>阶梯顶端原本只有"编译固化"一种落法，现在分叉：</p>
+  <div class="tw"><table>
+    <thead><tr><th>形态</th><th>落法</th><th>可解释性</th><th>适用</th></tr></thead>
+    <tbody>
+      <tr><td><b>L5a 表化</b></td><td>编译期生成常量表 / 完美哈希 / 决策表</td><td>完全可解释，逐条可查</td><td>默认选择；只要规模装得进内存，就选它</td></tr>
+      <tr><td><b>L5b 权重化</b></td><td>离线训练微权重，仅做候选排序</td><td>不可解释，只能给分数</td><td>仅当 L5a 的表大到影响装载时间或 Cache 命中率时</td></tr>
+    </tbody>
+  </table></div>
+  <p>选择顺序是<strong>先 L5a，后 L5b</strong>，不是并列。权重化解决的是"表太大"，不是"规则太复杂"。</p>
+  <div class="callout warn"><span class="lbl">规范性等级</span><b>【禁止】</b> 以"准确率更高"为理由把 <code>layer</code> 从 <code>RANKING_ONLY</code> 上调为 <code>DECISION</code>。准确率不是确定性，99.9% 的准确率意味着千分之一的输入会被安静地判错。</div>
+  <div class="callout warn"><span class="lbl">规范性等级</span><b>【必须】</b> 每个 bundle 绑定单一 <code>capability</code> 与单一 <code>extractor_id</code> 版本；多功能 bundle 与提取器漂移同时出现时，排序结果无法归因。</div>
+  <div class="callout warn"><span class="lbl">规范性等级</span><b>【必须】</b> bundle 的 <code>review_after</code> 不晚于其来源经验的最早复审期（6.6）。权重比规则老得更快——它连自己为什么过时都说不出来。</div>
+  <p>一个合格的 bundle 清单（受 <code>schemas/paw-1.0.schema.json</code> 约束，可直接送门禁）：</p>
+<pre><code>{
+  "paw_version": "1.0",
+  "bundle_id": "paw-semantic-routing-01",
+  "capability": "route build-failure signals to candidate triage rules",
+  "layer": "RANKING_ONLY",
+  "tag_space": {
+    "extractor_id": "tagx-buildsig-2.1",
+    "tag_bits": 128,
+    "collision_policy": "MISS_ON_COLLISION"
+  },
+  "weights": {
+    "format": "int8",
+    "size_kb": 3072,
+    "reduction_order": "fixed_pairwise",
+    "determinism_evidence": "sha256:38f07c18f0f5b5e9b728270c1498622ad5a44b7957846e123ba469f2b265f4e4"
+  },
+  "shadow_equivalence": {
+    "golden_set_digest": "sha256:edcb5343efacefc4d4ca96863e2165449a0fb1b53fc678dea6360f77a3768b6e",
+    "top_k": 16,
+    "recall": 1.0,
+    "false_negatives": 0
+  },
+  "forbidden_scopes": ["D0", "D1"],
+  "fallback": "symbolic_only",
+  "owner": "cerebellum-platform",
+  "created_at": "2026-12-01",
+  "review_after": "2027-06-01",
+  "lineage": {
+    "source_experiences": ["EXP-BUILD-0041", "EXP-BUILD-0042"],
+    "training_ref": "train://paw/semantic-routing/2026-11"
+  }
+}</code></pre>
+  <p>这份清单里 <code>size_kb</code> 只有 3 MB、<code>top_k</code> 只有 16——<strong>这才是"微权重"该有的尺寸</strong>。声称几十 MB 就能替掉整棵判定树的方案，通常是在替掉一棵本来就不该写成判定树的树。</p>
+
+  <h3>4.8 语义极标记与双阶缓存：让"旧问题"不必重算</h3>
+  <p>高并发下真正昂贵的不是判决，是<strong>判断"这个问题我见过没有"</strong>。本节把这个判断做成两级：一级用概率结构挡住绝大多数未命中，二级用精确比对确认等价。</p>
+  <p><strong>摘要与极标记不是一回事</strong>：摘要是为了防篡改（输入变一位，摘要全变），极标记是为了判等价（无关差异不该改变它）。用摘要当缓存键，会把"语义相同的两次请求"判成两次不同请求，缓存命中率归零。</p>
+  <p>一个合格的语义极标记必须同时满足三条：</p>
+  <ul>
+    <li><strong>确定性</strong>：同一输入、同一 <code>extractor_id</code> 版本，必得同一标记。提取过程不得含随机数、时间戳、迭代序不定的哈希集合遍历。</li>
+    <li><strong>抗噪</strong>：与判定无关的差异（空白、注释、标识符重命名、等价结合序）不得改变标记。</li>
+    <li><strong>碰撞可检测</strong>：允许碰撞，但必须能在二级比对时发现。<strong>不允许"看起来像就复用"。</strong></li>
+  </ul>
+  <div class="mermaid">
+flowchart LR
+    A[新任务] --> B["一级：Bloom 预筛<br/>O(1) 存在性判断"]
+    B -->|可能存在| C["二级：极标记精确比对<br/>标记 + 提取器版本 + 规则库版本"]
+    B -->|一定不存在| D["全量 First Fit / Best Fit 搜索"]
+    C -->|三键全等| E["命中：复用已有候选集"]
+    C -->|任一不等（含碰撞）| D
+    D --> F["写入缓存<br/>（带版本指纹）"]
+  </div>
+  <p><strong>为什么这里可以用概率结构，而 4.7 不能用概率判决？</strong>因为错误方向是单侧的。Bloom Filter 只有假阳性、没有假阴性：假阳性只是让一个"其实没存过"的问题多走一次精确比对，它绝不会把一个"存过"的问题判成"没存过"而漏掉。<strong>一个只会让你多干活、不会让你少干活的概率结构，是可以放进确定性系统的。</strong></p>
+  <div class="callout warn"><span class="lbl">规范性等级</span><b>【禁止】</b> 极标记碰撞时复用已有结论。<code>collision_policy</code> 只允许 <code>MISS_ON_COLLISION</code>——碰撞即当未命中，重新走全量搜索。</div>
+  <div class="callout warn"><span class="lbl">规范性等级</span><b>【必须】</b> 缓存键至少包含三要素：极标记、<code>extractor_id</code> 版本、规则库版本。任一版本变化，全量缓存失效。</div>
+  <div class="callout warn"><span class="lbl">规范性等级</span><b>【必须】</b> 缓存条目继承其来源经验的 <code>review_after</code>；经验退役时，由它派生的缓存条目必须级联清除（对齐 24.3 降级联动与 24.4 遗忘权）。</div>
+  <p>第三条是本节真实的事故源：<strong>规则库更新而缓存未失效，等于用旧规则的答案回答新规则的世界。</strong>这种错误不会报错、不会告警，只会让"改了规则却没生效"变成一桩悬案。</p>
+  <div class="callout"><span class="lbl">First Fit 与 Best Fit</span>First Fit 是<strong>快筛</strong>（找到第一个满足约束的槽位即止），Best Fit 是<strong>精调</strong>（在候选集内按代价模型选最优）。二者的选择本身是一个 D2/D3 决策，见 4.9——但它选择的是"用多少预算搜索"，不是"得出什么结论"。</div>
+
+  <h3>4.9 负载自适应与判决稳定性：能变的只有预算</h3>
+  <p>系统当然应该感知负载。但当"感知负载"滑向"随负载换一套判决逻辑"时，可复现性就没了——同一个输入在上午和午夜得到两个答案，而且没人能复现。</p>
+  <p>先纠正一个常见范畴错误：<strong>FIFO 不是裁决策略，是排队策略。</strong>可自适应的是<strong>预算</strong>（候选宽度 k、搜索深度、影子比对抽样率、上行等待时长），不可自适应的是<strong>判决函数</strong>（同一输入 + 同一规则库版本 + 同一 D 级 → 同一结论）。</p>
+  <div class="tw"><table>
+    <thead><tr><th>不可让渡</th><th>含义</th><th>反例（判违规）</th></tr></thead>
+    <tbody>
+      <tr><td><b>【禁止】判决随负载变</b></td><td>负载只可改变"花多少预算找答案"，不可改变"找到的答案是什么"</td><td>空闲时用 Best Fit、过载时改用另一套更松的判据，导致同一输入结论翻转</td></tr>
+      <tr><td><b>【禁止】D0/D1 参与自适应</b></td><td>这两级没有"省点算力"的选项，只有"按规则办"或"举手"</td><td>过载时把 D1 请求降级为启发式放行</td></tr>
+      <tr><td><b>【必须】切换留痕</b></td><td>每次策略切换记录：触发指标、阈值、切换前后策略 ID、时刻；可按此重放</td><td>只留一条"系统繁忙"日志，无法还原当时用的是哪套预算</td></tr>
+    </tbody>
+  </table></div>
+  <p><strong>阈值必须带滞回。</strong>单一阈值会让系统在阈值附近反复抖动：负载刚过线就切保守、刚下线就切激进，实际吞吐反而低于固定策略。滞回区间的宽度应大于一个完整请求周期的抖动幅度。</p>
+  <div class="callout warn"><span class="lbl">规范性等级</span><b>【必须】</b> 自适应状态机必须可导出为"策略轨迹"，与 4.1 的 replay 一并归档；无轨迹的自适应视为不可审计。</div>
+  <div class="callout warn"><span class="lbl">规范性等级</span><b>【禁止】</b> 以自适应为名引入任何随机化（抖动退避除外，且必须有上界）。随机化会让"同输入同输出"永久失效。</div>
+  <p><strong>经验的淬火：从一次成功到一条硬规则。</strong>大脑解决了一个未知问题，这只是一次观测；把它变成小脑规则，需要一条可审计的流水线，而不是"自动打包"四个字：</p>
+  <div class="mermaid">
+flowchart LR
+    A["大脑给出方案<br/>（上行 → 下行）"] --> B["落 L0 轨迹<br/>可重放"]
+    B --> C{"独立复现 ≥3 次<br/>结论与理由均一致"}
+    C -->|否| H["留在海马体<br/>只做检索增强"]
+    C -->|是| D{"五维准入<br/>（4.5）"}
+    D -->|任一不过| H
+    D -->|全过| E["生成升格包<br/>（promotion bundle）"]
+    E --> F{"触及 D0/D1?"}
+    F -->|是| G["人类背书签名<br/>范围须覆盖 target_scope"]
+    F -->|否| I["授权门禁裁决"]
+    G --> J["回归套件 + 金丝雀窗口<br/>（quench）"]
+    I --> J
+    J --> K["写入小脑<br/>附回滚方案"]
+    K --> L["影子比对持续监测<br/>（6.6）"]
+  </div>
+  <p>这条流水线里有三处<strong>不能自动化</strong>，说明理由比规定本身重要：</p>
+  <ol>
+    <li><strong>复现必须换轨迹</strong>：把同一条 trace 重放三次，是一次观测被看了三遍。<code>reproductions</code> 里的 <code>trace_ref</code> 因此必须互不相同，门禁会拒绝重复项。</li>
+    <li><strong>理由必须一致</strong>：结论相同而理由不同的两次复现，是巧合而非规律。<code>outcome</code> 判 <code>MATCH</code> 的前提是"同一个结论由同一个理由得出"。</li>
+    <li><strong>D0/D1 的背书不可代理</strong>：<code>decided_by</code> 为 <code>delegated_gate</code> 时，<code>target_scope</code> 不得含 <code>D0</code>/<code>D1</code>。机器可以生成升格包草案、可以跑回归、可以算净收益，<strong>但不能替人承担不可变层的责任</strong>。</li>
+  </ol>
+  <div class="callout warn"><span class="lbl">规范性等级</span><b>【必须】</b> 升格包须同时具备：≥3 条独立复现、五维准入结论、<code>quench.criteria_passed</code> 为真、回归套件摘要、回滚方案引用。缺任一项即判未淬火。</div>
+  <div class="callout warn"><span class="lbl">规范性等级</span><b>【禁止】</b> 以"自动升格"为名跳过人类背书。机器可以提议，签字必须是人。</div>
+  <p>一份可送门禁的升格包（受 <code>schemas/promotion-1.0.schema.json</code> 约束）：</p>
+<pre><code>{
+  "promotion_version": "1.0",
+  "promotion_id": "PRM-BUILD-0042",
+  "experience_id": "EXP-BUILD-0042",
+  "target_level": "L3",
+  "target_scope": ["D2"],
+  "reproductions": [
+    {"trace_ref": "trace://build/0427/replay-1", "outcome": "MATCH", "observed_at": "2026-11-24"},
+    {"trace_ref": "trace://build/0431/replay-2", "outcome": "MATCH", "observed_at": "2026-11-26"},
+    {"trace_ref": "trace://build/0438/replay-3", "outcome": "MATCH", "observed_at": "2026-11-29"}
+  ],
+  "human_endorsement": {
+    "endorser_id": "feng-lei",
+    "role": "specification-owner",
+    "signed_at": "2026-12-01",
+    "signature_digest": "sha256:f046a5f5e46a3acbcf8d7605a36db8a5285bb8ce5291914fc02c4a3b78fc3e9d",
+    "scope": ["D2"]
+  },
+  "quench": {
+    "criteria_passed": true,
+    "regression_digest": "sha256:41edc43088a9a5d5c4c8fe1e41ef9cd10b27c1b3c2b12193d870c3f29093ff0b",
+    "canary_window_hours": 168,
+    "shadow_compare_rate": 0.05
+  },
+  "rollback_plan_ref": "runbook://cerebellum/rollback/PRM-BUILD-0042",
+  "created_at": "2026-12-01",
+  "review_after": "2027-06-01",
+  "decided_by": "human"
+}</code></pre>
+  <p>三处细节各自堵一个真实漏洞：<code>target_scope</code> 只声明 <code>D2</code>，意味着这条规则<strong>永远不该被用来裁决 D0/D1</strong>；<code>human_endorsement.scope</code> 与 <code>target_scope</code> 必须一致，签字范围比规则范围窄就是越权；<code>shadow_compare_rate</code> 为 0.05，意味着上线后仍有 5% 的流量在与大脑对照——<strong>升格不是终点，是监测的起点</strong>。</p>
 </section>
 
 <!-- ================= CH5 ================= -->
@@ -609,6 +773,8 @@ flowchart LR
       <tr><td><code>env_profile.accelerator_count</code></td><td>整数</td><td>可用加速单元数量</td><td>决定大脑能否推荐并行或专用方案</td><td>非负整数，示例 <code>2</code>；第 8 章</td></tr>
       <tr><td><code>env_profile.memory_tier</code></td><td>枚举</td><td>内存与存储档位</td><td>决定方案的内存假设是否成立</td><td>抽象档位，示例 <code>HBM_2TIER</code>；第 8 章</td></tr>
       <tr><td><code>env_profile.interconnect</code></td><td>枚举</td><td>互连拓扑特征</td><td>决定数据搬运成本假设</td><td>抽象档位，示例 <code>MESH_2D</code>；第 8 章</td></tr>
+      <tr><td><code>candidate_hints</code></td><td>对象</td><td>排序层已经把哪些规则排到了前面</td><td>大脑据此跳过已被本地认真排除的路径，避免重复建议</td><td>可选；见 4.7</td></tr>
+      <tr><td><code>candidate_hints.rule_space_exhausted</code></td><td>布尔</td><td>小脑是"已经全量扫过"还是"只看了 top-k"</td><td>二者现象相同但含义相反：前者是真未知，后者可能只是排序层漏召回</td><td>由 4.7 的全量兜底开关决定</td></tr>
     </tbody>
   </table></div>
   <pre style="background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:18px;overflow-x:auto;font-size:12.5px;color:var(--ink2)"><code>{
@@ -645,6 +811,8 @@ flowchart LR
       <tr><td><code>assumptions</code></td><td>字符串数组</td><td>尚未验证的前提清单</td><td>让审查者一眼看到方案的脆弱点</td><td>假设标识列表，示例 <code>ENV_STABLE</code> / <code>NO_CONCURRENT_WRITE</code></td></tr>
       <tr><td><code>budget_spent.tokens</code></td><td>整数</td><td>这次实际花掉多少 Token</td><td>度量大脑成本，用于限频</td><td>非负整数，示例 <code>980</code>；本文 5.5</td></tr>
       <tr><td><code>budget_spent.latency_ms</code></td><td>整数</td><td>这次实际耗时</td><td>度量大脑延迟，用于限频</td><td>非负整数（毫秒），示例 <code>5400</code>；本文 5.5</td></tr>
+      <tr><td><code>bundle_hint.recommended_form</code></td><td>枚举</td><td>大脑建议这次答复该固化成表还是权重</td><td>让固化形态的选择有第二意见，但不构成升格</td><td><code>L5A_TABLE</code> / <code>L5B_WEIGHTS</code> / <code>NONE</code>；见 4.7</td></tr>
+      <tr><td><code>bundle_hint.rationale_digest</code></td><td>摘要</td><td>该建议的理由摘要</td><td>事后可核对"当初为什么建议表化/权重化"</td><td><code>sha256:</code> 摘要；经 ANS-1 生成</td></tr>
       <tr><td><code>status</code></td><td>枚举</td><td>永远是"待验证"</td><td>从协议层杜绝"大脑已批准"这种状态</td><td>固定为 <code>PENDING_VERIFICATION</code>；本文 5.4</td></tr>
       <tr><td><code>rationale_binding</code></td><td>对象</td><td>把人类可读摘要与这条建议焊死的凭证</td><td>防止"批准 A、展示 B"式的摘要掉包</td><td>见下方 ANS-1 规范化序列化小节</td></tr>
     </tbody>
@@ -3460,7 +3628,7 @@ flowchart LR
 
 
 <footer>
-  <div>《ANE 规范：AI 原生软件生命体工程范式》v0.12.0 · 创建人 冯磊 · 正式发布版</div>
+  <div>《ANE 规范：AI 原生软件生命体工程范式》v0.12.0 · 创建人 冯磊 ·</div>
   <div style="margin-top:8px">ANE = AI Native Engineering · MD 与 HTML 双版本内容一致</div>
 </footer>
 </main>

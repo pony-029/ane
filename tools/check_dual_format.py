@@ -8,6 +8,12 @@ said "three-sentence rule"). This gate extracts every normative clause from both
 formats, normalizes markup away, and compares clause-by-clause with fuzzy
 matching. Any missing or materially divergent clause fails the gate.
 
+It also compares FIELD-DEFINITION table rows by field name. Clause comparison
+alone has a real blind spot: a protocol field row is not a clause, so a field
+added to MD and forgotten in HTML passes silently — exactly what happened in
+v0.13.0 with `candidate_hints` and `bundle_hint`. Field names must therefore
+match across tracks, independently of clause matching.
+
 Usage:
   python tools/check_dual_format.py                 # check all configured pairs
   python tools/check_dual_format.py --verbose       # also print matched clauses
@@ -38,6 +44,20 @@ MENTION_RE = re.compile(r"【(?:必须|应当|可选|禁止)】\s*[/*、,，]|\b
 THRESHOLD = 0.72
 
 TAG_RE = re.compile(r"<[^>]+>")
+
+# Field-definition rows: backticked identifier in column 1, JSON type in column 2.
+_FIELD_TYPES = (r"object|string|integer|boolean|array|number|digest|enum"
+                r"|对象|字符串|整数|布尔|数组|摘要|枚举|数字")
+FIELD_ROW_MD_RE = re.compile(r"^\s*\|\s*`([^`]+)`\s*\|\s*(" + _FIELD_TYPES + r")\s*\|", re.M)
+FIELD_ROW_HTML_RE = re.compile(
+    r"<td>\s*<code>([^<]+)</code>\s*</td>\s*<td>\s*(" + _FIELD_TYPES + r")\s*</td>")
+
+
+def extract_field_names(text, is_html):
+    """Return the set of (field name, declared type) pairs in field tables."""
+    rows = (FIELD_ROW_HTML_RE.findall(html.unescape(text)) if is_html
+            else FIELD_ROW_MD_RE.findall(text))
+    return {(name.strip(), typ.strip()) for name, typ in rows}
 MD_MARK_RE = re.compile(r"[*_`>|#]+")
 SPACE_RE = re.compile(r"\s+")
 PUNCT_RE = re.compile(r"[：:，,；;。.、\"'“”‘’（）()]")
@@ -126,10 +146,16 @@ def check_pair(md_path, html_path, verbose):
     md_items = extract_md(md_text)
     html_items = extract_html(html_text)
     pairs, md_only, html_only = compare(md_items, html_items)
+    md_fields = extract_field_names(md_text, False)
+    html_fields = extract_field_names(html_text, True)
+    f_md_only = sorted(md_fields - html_fields)
+    f_html_only = sorted(html_fields - md_fields)
     name = pathlib.Path(md_path).name
     print(f"\n=== {name} ===")
     print(f"  MD clauses: {len(md_items)}  HTML clauses: {len(html_items)}  "
           f"aligned: {len(pairs)}  MD-only: {len(md_only)}  HTML-only: {len(html_only)}")
+    print(f"  field rows: MD {len(md_fields)}  HTML {len(html_fields)}  "
+          f"MD-only: {len(f_md_only)}  HTML-only: {len(f_html_only)}")
     if verbose:
         for a, b, score in pairs:
             print(f"  [OK {score:.2f}] {a[:90]}")
@@ -137,7 +163,11 @@ def check_pair(md_path, html_path, verbose):
         print(f"  [MD-ONLY] {item[:140]}")
     for item in html_only:
         print(f"  [HTML-ONLY] {item[:140]}")
-    return len(md_only) + len(html_only)
+    for field, typ in f_md_only:
+        print(f"  [FIELD-MD-ONLY] {field} ({typ})")
+    for field, typ in f_html_only:
+        print(f"  [FIELD-HTML-ONLY] {field} ({typ})")
+    return len(md_only) + len(html_only) + len(f_md_only) + len(f_html_only)
 
 
 def main():

@@ -80,7 +80,18 @@
         },
         "attempt_count": { "type": "integer", "minimum": 0, "maximum": 100 },
         "env_profile": { "$ref": "#/$defs/envProfile" },
-        "budget_hint": { "$ref": "#/$defs/budgetHint" }
+        "budget_hint": { "$ref": "#/$defs/budgetHint" },
+        "candidate_hints": {
+          "type": "object",
+          "required": ["bundle_id", "ranked_rules", "rule_space_exhausted"],
+          "properties": {
+            "bundle_id": { "type": "string", "pattern": "^paw-[a-z0-9][a-z0-9-]{2,63}$" },
+            "extractor_id": { "type": "string", "pattern": "^tagx-[a-z0-9][a-z0-9.-]{2,47}$" },
+            "ranked_rules": { "type": "array", "maxItems": 256, "items": { "$ref": "#/$defs/ruleId" } },
+            "rule_space_exhausted": { "type": "boolean" }
+          },
+          "additionalProperties": false
+        }
       },
       "additionalProperties": false
     },
@@ -130,7 +141,16 @@
         },
         "budget_spent": { "$ref": "#/$defs/budgetSpent" },
         "status": { "const": "PENDING_VERIFICATION" },
-        "rationale_binding": { "$ref": "#/$defs/rationaleBinding" }
+        "rationale_binding": { "$ref": "#/$defs/rationaleBinding" },
+        "bundle_hint": {
+          "type": "object",
+          "required": ["recommended_form", "rationale_digest"],
+          "properties": {
+            "recommended_form": { "enum": ["L5A_TABLE", "L5B_WEIGHTS", "NONE"] },
+            "rationale_digest": { "$ref": "#/$defs/sha256Digest" }
+          },
+          "additionalProperties": false
+        }
       },
       "additionalProperties": false
     }

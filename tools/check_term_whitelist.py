@@ -42,6 +42,17 @@ ACRONYM_RE = re.compile(r"(?<![A-Za-z0-9_-])([A-Z][A-Z0-9-]{2,})(?![A-Za-z0-9_-]
 CAMEL_RE = re.compile(r"\b([a-z][a-zA-Z0-9]*[A-Z][A-Za-z0-9]*)\b")
 PASCAL_RE = re.compile(r"\b([A-Z][a-z][A-Za-z0-9]*[A-Z][A-Za-z0-9]*)\b")
 HTML_SPLIT_RE = re.compile(r"</(?:tr|div|p|li|h[1-6]|pre)>|<br\s*/?>")
+# A field-definition row: a backticked identifier in column 1 and a JSON type in
+# column 2. This is deliberately narrower than "any table row": status-enum
+# tables, Mermaid node ids and example values would otherwise flood the gate
+# with tokens that are not terms needing definitions. Protocol field tables are
+# exactly where an undefined identifier becomes an unimplementable contract.
+FIELD_TYPE_MD_RE = re.compile(
+    r"\|\s*(?:object|string|integer|boolean|array|number|digest|enum"
+    r"|对象|字符串|整数|布尔|数组|摘要|枚举|数字)\s*\|")
+FIELD_TYPE_HTML_RE = re.compile(
+    r"<td>\s*(?:object|string|integer|boolean|array|number|digest|enum"
+    r"|对象|字符串|整数|布尔|数组|摘要|枚举|数字)\s*</td>")
 
 
 def load_config():
@@ -65,18 +76,61 @@ def body_only(text, is_html):
     return text[:i]
 
 
+def first_cell(text, is_html):
+    """Return only the first cell of a table row.
+
+    A field-definition row names the field in column 1 and shows permitted
+    values in column 5. Scanning the whole row would drag example values
+    (`E-CORE-0427`) and enum members into a gate meant for identifiers, so the
+    row is trimmed to its first cell before extraction.
+    """
+    if is_html:
+        m = re.search(r"<t[dh][^>]*>(.*?)</t[dh]>", text, re.S)
+        return m.group(1) if m else text
+    cells = text.strip().strip("|").split("|")
+    return cells[0] if cells else text
+
+
 def chunks(path):
-    """Yield (line_no, text) for normative-bearing blocks in a track body."""
+    """Yield (line_no, text) for normative-bearing blocks in a track body.
+
+    Two families are scanned: clauses carrying a normative level, and the
+    *first cell* of field-definition table rows. The second family exists
+    because a protocol field name is a contract even when the row it lives in
+    is not a clause — a gap that let `candidate_hints` and `bundle_hint` slip
+    through unnoticed.
+    """
     is_html = str(path).endswith(".html")
     text = body_only(pathlib.Path(path).read_text(encoding="utf-8"), is_html)
     if is_html:
         for i, part in enumerate(HTML_SPLIT_RE.split(text), 1):
             if LEVEL_RE.search(part):
                 yield i, part
+            elif FIELD_TYPE_HTML_RE.search(part) and "<code>" in part:
+                yield i, first_cell(part, True)
     else:
         for i, line in enumerate(text.splitlines(), 1):
             if LEVEL_RE.search(line):
                 yield i, line
+            elif (line.lstrip().startswith("|") and FIELD_TYPE_MD_RE.search(line)
+                  and "`" in line):
+                yield i, first_cell(line, False)
+
+
+REPO_ROOT_FILES_RE = re.compile(r"^[\w./-]+\.(?:json|md|html|py|yml|yaml|txt)$")
+
+
+def is_repo_path(token):
+    """True only for a path that resolves to a file tracked in this repository.
+
+    A backticked path points at an artefact; it is not a term in need of a
+    definition. The existence check is what keeps this from becoming an escape
+    hatch: an invented path such as `schemas/ghost-9.9.schema.json` is still
+    reported as an undefined token.
+    """
+    if not REPO_ROOT_FILES_RE.match(token) or "/" not in token:
+        return False
+    return (BASE / token).is_file()
 
 
 def extract_tokens(chunk, cfg):
@@ -88,7 +142,7 @@ def extract_tokens(chunk, cfg):
             t = raw.strip()
             if ex.get("skip_backticked_with_space", True) and re.search(r"\s", t):
                 continue
-            if t:
+            if t and not is_repo_path(t):
                 found.append(t)
     if ex.get("uppercase_acronym", True):
         found.extend(ACRONYM_RE.findall(chunk))
@@ -100,7 +154,20 @@ def extract_tokens(chunk, cfg):
 
 
 def has_source_tag(chunk, cfg):
-    return any(tag in chunk for tag in cfg["matching"]["source_tags"])
+    """True only when the chunk carries an actual provenance ANNOTATION.
+
+    Bare substring matching was wrong: Chinese '引用' is an ordinary word, so the
+    sentence '回滚方案引用' silently exempted an entire clause from the gate.
+    Chinese tags must therefore appear in their bracketed form; ASCII tags stay
+    substring-matched because they only occur in the provenance column of tables.
+    """
+    for tag in cfg["matching"]["source_tags"]:
+        if tag.isascii():
+            if tag in chunk:
+                return True
+        elif f"【{tag}" in chunk:
+            return True
+    return False
 
 
 def check(cfg, verbose):

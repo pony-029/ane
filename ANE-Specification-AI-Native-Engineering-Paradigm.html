@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>ANE Specification: AI-Native Engineering Paradigm for Living Software Systems v0.11.0 · White Paper (Formal Release)</title>
+<title>ANE Specification: AI-Native Engineering Paradigm for Living Software Systems v0.13.0 · White Paper (Formal Release)</title>
 <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
 <style>
   :root{
@@ -130,7 +130,7 @@
 <div class="layout">
 <aside>
   <div class="brand">AI Native Engineering</div>
-  <h1>ANE Specification v0.11.0</h1>
+  <h1>ANE Specification v0.13.0</h1>
   <div class="ver">AI-Native Engineering Paradigm for Living Software Systems · Created by Feng Lei · Formal Release</div>
   <nav>
     <div class="grp">Overview</div>
@@ -191,7 +191,7 @@
 <main>
 <header class="hero">
   <div class="tagrow">
-    <span class="tag t-purple">ANE v0.11.0</span>
+    <span class="tag t-purple">ANE v0.13.0</span>
     <span class="tag t-blue">Static-Dynamic Integration</span>
     <span class="tag t-teal">Dual-Brain Collaboration</span>
     <span class="tag t-purple">Memory Moat</span>
@@ -204,8 +204,8 @@
   <p class="subtitle">ANE = <b>AI Native Engineering</b>. A general paradigm fusing classical cybernetics (static / Cerebellum) with modern artificial intelligence (dynamic / Main Brain). It turns AI from something "used" into something "harnessed," and applies to all systems and teams building AI-native software without binding to any specific product or framework.</p>
   <div class="meta">
     <span><b>Created by</b> Feng Lei (冯磊) · original paradigm and chief architecture design</span>
-    <span><b>Version</b> v0.11.0 · Formal Release</span>
-    <span><b>Date</b> 2026-11-21</span>
+    <span><b>Version</b> v0.13.0 · Formal Release</span>
+    <span><b>Date</b> 2026-12-03</span>
     <span><b>Status</b> Formal Release</span>
   </div>
 </header>
@@ -485,7 +485,7 @@ flowchart LR
       <tr><td><b>L2</b></td><td>Discriminator (feature expression to branch)</td><td>Unit-testable</td><td>Positive and negative case sets all pass</td><td>Medium</td></tr>
       <tr><td><b>L3</b></td><td>Operation sequence or state machine (preconditions, steps, postconditions, rollback point)</td><td>Executable and rollback-capable</td><td>≥3 independent reproductions plus a passed rollback drill</td><td>Narrow</td></tr>
       <tr><td><b>L4</b></td><td>Constant table (pure lookup, zero logic)</td><td>Executable, zero inference</td><td>One full cycle at L3 with no exceptional branch</td><td>Very narrow</td></tr>
-      <tr><td><b>L5</b></td><td>Compiled into the static baseline</td><td>Same status as code</td><td>Full L4 regression plus human signature</td><td>Narrowest</td></tr>
+      <tr><td><b>L5</b></td><td>Compiled into the static baseline (L5a table / L5b weights)</td><td>Same status as code</td><td>Full L4 regression plus human signature</td><td>Narrowest</td></tr>
     </tbody>
   </table></div>
   <div class="mermaid">
@@ -494,7 +494,7 @@ flowchart LR
     L1 -->|cases all pass| L2["L2 discriminator<br/>unit-testable"]
     L2 -->|repeats + rollback drill| L3["L3 operation sequence<br/>executable, rollbackable"]
     L3 -->|one clean cycle| L4["L4 constant table<br/>zero inference"]
-    L4 -->|regression + human signoff| L5["L5 compiled<br/>static baseline"]
+    L4 -->|regression + human signoff| L5["L5 compiled<br/>tabulated or weighted"]
     L2 -.probe alarm.-> L1
     L3 -.probe alarm.-> L1
     L4 -.probe alarm.-> L1
@@ -503,6 +503,170 @@ flowchart LR
   <div class="callout warn"><span class="lbl">Normative level</span><b>【MUST NOT】Skip a level</b>: writing an L3 state machine straight from L0 freezes a coincidence into a procedure. Every promotion must carry the passing evidence of the level below (<code>previous_level_evidence</code>); when it is missing, the promotion is contamination.</div>
   <div class="callout warn"><span class="lbl">Normative level</span><b>【MUST】Narrow the scope as the level rises</b>: L3 and above must declare <code>scope_of_validity</code>. Beyond that scope the rule is wrong by construction; the higher the level, the narrower the scope allowed.</div>
   <div class="callout warn"><span class="lbl">Normative level</span><b>【MUST】Fall back to L1, not L0</b>: when a staleness probe fires, the fallback target is the replayable trace rather than the raw text — only replay can tell "the rule is wrong" from "the world changed". Returning to L0 abandons the ability to locate the cause.</div>
+
+  <h3>4.7 Weighted Cerebellum: allowed to propose, forbidden to decide</h3>
+  <p>A popular claim says: train the rule base offline into a few tens of megabytes of neural weights, replace the whole if-else tree with one forward pass, and get "milliseconds at zero tokens". The claim holds for <strong>throughput</strong> and fails for <strong>determinism</strong>. This section does not reject it; it cuts it to the only admissible size.</p>
+  <p>The conflict has to be stated first:</p>
+  <ul>
+    <li>A forward pass yields a float. <strong>It does not know when it is wrong.</strong> A rule hit lets you ask which rule fired and why; a weight hit lets you ask only what the score was.</li>
+    <li>Floating-point reduction order is not unique. The same weights over the same input produce different least-significant bits across SIMD widths or reduction trees, so the result is <strong>not byte-reproducible across hosts</strong>, and replay is a hard requirement.</li>
+    <li>Worst of all, it violates no-speculation: a rule that does not exist yields a verdict that looks identical to a rule hit in the ledger.</li>
+  </ul>
+  <p>Hence one non-negotiable division of labour: <strong>the weights shrink N candidates to k; the symbolic layer must decide among those k.</strong> The industry calls this "neural propose, symbolic dispose"; in ANE it is the only admissible form.</p>
+  <div class="tw"><table>
+    <thead><tr><th>Hard boundary</th><th>Requirement</th><th>How it is judged</th></tr></thead>
+    <tbody>
+      <tr><td><b>【MUST NOT】Weight adjudication</b></td><td><code>layer</code> may only be <code>RANKING_ONLY</code>; a <code>DECISION</code> value is a role inversion regardless of accuracy</td><td>Manifest gate: any <code>layer</code> other than <code>RANKING_ONLY</code> is rejected (<code>schemas/paw-1.0.schema.json</code>)</td></tr>
+      <tr><td><b>【MUST NOT】Touch the immovable grades</b></td><td><code>forbidden_scopes</code> must list both <code>D0</code> and <code>D1</code>; probabilistic ranking is never the adjudication entry for those grades</td><td>Manifest gate: missing either grade is rejected</td></tr>
+      <tr><td><b>【MUST】Bit-exact reproducibility</b></td><td>Quantise to <code>int8</code> / <code>int4</code> and fix the reduction order to <code>fixed_sequential</code> or <code>fixed_pairwise</code>; <code>hardware_native</code> is unreproducible by definition</td><td>Two-host comparison over identical input; the artefact digests must match (<code>weights.determinism_evidence</code>)</td></tr>
+      <tr><td><b>【MUST】Zero missed candidates</b></td><td><code>false_negatives</code> must be 0 on the golden set and <code>recall</code> ≥ 0.999</td><td>Shadow-equivalence test: the winning rule must appear inside <code>top_k</code></td></tr>
+      <tr><td><b>【MUST】A workable fallback</b></td><td><code>fallback</code> may not be <code>none</code>; when a bundle is unavailable, stale, or its tag misses, the implementation must fall back to a purely symbolic full scan</td><td>Bundle-outage drill: blocking the weights must not lower the pass rate of routine cases</td></tr>
+    </tbody>
+  </table></div>
+  <p>The third boundary deserves its own paragraph: <strong>a rule dropped from top-k is a rule the symbolic layer will never know it dropped.</strong> The ranking layer has no "I am unsure" output — it quietly returns k candidates. A missed candidate is therefore not slowness but a <strong>silent wrong answer</strong>.</p>
+  <div class="callout warn"><span class="lbl">Normative level</span><b>【MUST】Exhaustive fallback switch</b>: when every candidate inside <code>top_k</code> fails symbolic evaluation, the implementation must fall back to a full rule-base scan rather than throwing <code>UnknownSignal</code> directly. Reason: a ranking miss and "there is genuinely no rule" are indistinguishable from the outside, and only a full scan separates them.</div>
+  <p><strong>PAW is not a new organ but a second form of L5.</strong></p>
+  <div class="tw"><table>
+    <thead><tr><th>Form</th><th>Landing shape</th><th>Explainability</th><th>When to use</th></tr></thead>
+    <tbody>
+      <tr><td><b>L5a tabulation</b></td><td>Compile-time constant table, perfect hash, decision table</td><td>Fully explainable, inspectable row by row</td><td>The default; if it fits in memory, choose it</td></tr>
+      <tr><td><b>L5b weighting</b></td><td>Offline-trained micro-weights used only for ranking</td><td>Opaque; only a score</td><td>Only when the L5a table is large enough to hurt load time or cache hit rate</td></tr>
+    </tbody>
+  </table></div>
+  <p>The order is <strong>L5a first, L5b second</strong>, not a tie. Weighting solves "the table is too big", not "the rules are too complex".</p>
+  <div class="callout warn"><span class="lbl">Normative level</span><b>【MUST NOT】</b> raise <code>layer</code> from <code>RANKING_ONLY</code> to <code>DECISION</code> on the grounds of higher accuracy. Accuracy is not determinism: 99.9% accuracy means one input in a thousand is quietly judged wrong.</div>
+  <div class="callout warn"><span class="lbl">Normative level</span><b>【MUST】</b> bind each bundle to a single <code>capability</code> and a single <code>extractor_id</code> version. With a multi-purpose bundle and a drifted extractor, the ranking result cannot be attributed.</div>
+  <div class="callout warn"><span class="lbl">Normative level</span><b>【MUST】</b> keep a bundle's <code>review_after</code> no later than the earliest review date of its source experiences (6.6). Weights age faster than rules — they cannot even say why they are stale.</div>
+  <p>A conforming bundle manifest (governed by <code>schemas/paw-1.0.schema.json</code>):</p>
+<pre><code>{
+  "paw_version": "1.0",
+  "bundle_id": "paw-semantic-routing-01",
+  "capability": "route build-failure signals to candidate triage rules",
+  "layer": "RANKING_ONLY",
+  "tag_space": {
+    "extractor_id": "tagx-buildsig-2.1",
+    "tag_bits": 128,
+    "collision_policy": "MISS_ON_COLLISION"
+  },
+  "weights": {
+    "format": "int8",
+    "size_kb": 3072,
+    "reduction_order": "fixed_pairwise",
+    "determinism_evidence": "sha256:38f07c18f0f5b5e9b728270c1498622ad5a44b7957846e123ba469f2b265f4e4"
+  },
+  "shadow_equivalence": {
+    "golden_set_digest": "sha256:edcb5343efacefc4d4ca96863e2165449a0fb1b53fc678dea6360f77a3768b6e",
+    "top_k": 16,
+    "recall": 1.0,
+    "false_negatives": 0
+  },
+  "forbidden_scopes": ["D0", "D1"],
+  "fallback": "symbolic_only",
+  "owner": "cerebellum-platform",
+  "created_at": "2026-12-01",
+  "review_after": "2027-06-01",
+  "lineage": {
+    "source_experiences": ["EXP-BUILD-0041", "EXP-BUILD-0042"],
+    "training_ref": "train://paw/semantic-routing/2026-11"
+  }
+}</code></pre>
+  <p>Note the manifest: <code>size_kb</code> is 3 MB and <code>top_k</code> is 16 — <strong>that is the size a micro-weight bundle should have.</strong> A proposal claiming that a few tens of megabytes can replace an entire decision tree is usually replacing a tree that should never have been written as a tree.</p>
+
+  <h3>4.8 Semantic extreme tags and the two-stage cache: not recomputing an old problem</h3>
+  <p>Under high concurrency the expensive part is not the verdict but <strong>deciding whether this problem has been seen before</strong>. This section splits that decision in two: a probabilistic stage that blocks the bulk of misses, and an exact stage that confirms equivalence.</p>
+  <p>A distinction that is routinely blurred: <strong>a digest and a tag are not the same thing.</strong> A digest detects tampering (flip one bit and everything changes); a tag decides equivalence (irrelevant differences must not change it). Using a digest as a cache key turns two semantically identical requests into two distinct ones and drives the hit rate to zero.</p>
+  <p>A conforming semantic extreme tag satisfies three properties at once:</p>
+  <ul>
+    <li><strong>Determinism</strong>: same input and same <code>extractor_id</code> version must yield the same tag. Extraction may not use randomness, timestamps, or iteration over an unordered hash set.</li>
+    <li><strong>Noise immunity</strong>: differences irrelevant to the verdict — whitespace, comments, identifier renaming, equivalent associativity — must not change the tag.</li>
+    <li><strong>Detectable collision</strong>: collisions are allowed but must surface at the exact stage. <strong>"It looks similar, reuse it" is forbidden.</strong></li>
+  </ul>
+  <div class="mermaid">
+flowchart LR
+    A[New task] --> B["Stage 1: Bloom pre-filter<br/>O(1) existence test"]
+    B -->|maybe present| C["Stage 2: exact tag comparison<br/>tag + extractor version + rule-base version"]
+    B -->|definitely absent| D["Full First Fit / Best Fit search"]
+    C -->|all three match| E["Hit: reuse the candidate set"]
+    C -->|any mismatch (incl. collision)| D
+    D --> F["Write to cache<br/>（with a version fingerprint）"]
+  </div>
+  <p><strong>Why may a probabilistic structure be used here but not for adjudication in 4.7?</strong> Because the error is one-sided. A Bloom filter has false positives and no false negatives: a false positive costs one extra exact comparison, and it can never declare a stored problem "never seen" and drop it. <strong>A probabilistic structure that can only make you do extra work, never less work, is admissible inside a deterministic system.</strong></p>
+  <div class="callout warn"><span class="lbl">Normative level</span><b>【MUST NOT】</b> reuse an existing verdict on a tag collision. <code>collision_policy</code> allows only <code>MISS_ON_COLLISION</code> — a collision counts as a miss and re-enters the full search.</div>
+  <div class="callout warn"><span class="lbl">Normative level</span><b>【MUST】</b> include at least three elements in the cache key: the tag, the <code>extractor_id</code> version, and the rule-base version. A change in any of them invalidates the whole cache.</div>
+  <div class="callout warn"><span class="lbl">Normative level</span><b>【MUST】</b> let a cache entry inherit the <code>review_after</code> of its source experience; when that experience retires, the derived entries must be cleared in cascade (aligned with the degradation linkage in 24.3 and the right to be forgotten in 24.4).</div>
+  <p>The third rule is the real incident source: <strong>a rule base updated while the cache stays warm answers the new world with the old rule's verdict.</strong> Nothing errors, nothing alerts; "we changed the rule and it did not take effect" simply becomes an unsolved case.</p>
+  <div class="callout"><span class="lbl">First Fit and Best Fit</span>First Fit is the <strong>fast filter</strong> (stop at the first slot that satisfies the constraints); Best Fit is the <strong>fine adjustment</strong> (choose the cheapest candidate under the cost model). Choosing between them chooses <strong>how much budget to spend searching</strong>, not <strong>what the answer is</strong>.</div>
+
+  <h3>4.9 Load adaptation and verdict stability: only the budget may vary</h3>
+  <p>A system should of course sense load. But when sensing load slides into swapping the decision logic, reproducibility is gone: the same input gets two answers, one in the morning and one at midnight, and nobody can reproduce either.</p>
+  <p>A common category error first: <strong>FIFO is not an adjudication policy, it is a queueing policy.</strong> What may adapt is the <strong>budget</strong> (candidate width k, search depth, shadow-comparison sampling rate, uplink wait); what may not adapt is the <strong>decision function</strong> (same input + same rule-base version + same determinism grade → same verdict).</p>
+  <div class="tw"><table>
+    <thead><tr><th>Non-negotiable</th><th>Meaning</th><th>Counter-example (a violation)</th></tr></thead>
+    <tbody>
+      <tr><td><b>【MUST NOT】Verdict varies with load</b></td><td>Load may change how much budget is spent finding the answer, never what the answer is</td><td>Best Fit when idle, a looser criterion under load, so the same input flips</td></tr>
+      <tr><td><b>【MUST NOT】D0/D1 participate in adaptation</b></td><td>These grades have no "save some compute" option, only "follow the rule" or "raise a hand"</td><td>Degrading a D1 request to heuristic approval under load</td></tr>
+      <tr><td><b>【MUST】Record every switch</b></td><td>Each switch records the trigger metric, threshold, policy id before and after, and the timestamp; replay must be possible</td><td>One "system busy" log line that cannot reconstruct which budget was in force</td></tr>
+    </tbody>
+  </table></div>
+  <p><strong>Thresholds need hysteresis.</strong> A single threshold makes the system oscillate around it: as soon as load crosses the line it turns conservative, as soon as it drops back it turns aggressive, and real throughput ends up below a fixed policy. The hysteresis band must exceed the jitter of one full request cycle.</p>
+  <div class="callout warn"><span class="lbl">Normative level</span><b>【MUST】</b> export the adaptive state machine as a "policy trace" and archive it with the 4.1 replay. Adaptation without a trace is unauditable.</div>
+  <div class="callout warn"><span class="lbl">Normative level</span><b>【MUST NOT】</b> introduce any randomisation under the name of adaptation (jittered backoff excepted, and it must be bounded). Randomisation permanently destroys "same input, same output".</div>
+  <p><strong>Quenching an experience: from one success to one hard rule.</strong> The Main Brain solving an unknown problem is one observation; turning it into a Cerebellum rule needs an auditable pipeline, not the phrase "auto-package":</p>
+  <div class="mermaid">
+flowchart LR
+    A["Main Brain proposes<br/>（uplink → downlink）"] --> B["Land an L0 trace<br/>replayable"]
+    B --> C{"≥3 independent reproductions<br/>same verdict AND same reason"}
+    C -->|no| H["Stay in the Hippocampus<br/>retrieval only"]
+    C -->|yes| D{"Five-dimension admissibility<br/>（4.5）"}
+    D -->|any fail| H
+    D -->|all pass| E["Emit a promotion bundle"]
+    E --> F{"Touches D0/D1?"}
+    F -->|yes| G["Human endorsement<br/>scope must cover target_scope"]
+    F -->|no| I["Delegated gate decides"]
+    G --> J["Regression suite + canary window<br/>（quench）"]
+    I --> J
+    J --> K["Write into the Cerebellum<br/>with a rollback plan"]
+    K --> L["Continuous shadow comparison<br/>（6.6）"]
+  </div>
+  <p>Three steps in this pipeline <strong>cannot be automated</strong>, and the reason matters more than the rule:</p>
+  <ol>
+    <li><strong>Reproductions must use different traces.</strong> Replaying one trace three times is one observation viewed thrice. Each <code>trace_ref</code> in <code>reproductions</code> must therefore be distinct; the gate rejects duplicates.</li>
+    <li><strong>The reason must match.</strong> Two reproductions that agree on the verdict but disagree on the reason are a coincidence, not a regularity. <code>outcome</code> is <code>MATCH</code> only when the same verdict follows from the same reason.</li>
+    <li><strong>D0/D1 endorsement cannot be delegated.</strong> When <code>decided_by</code> is <code>delegated_gate</code>, <code>target_scope</code> may not contain <code>D0</code>/<code>D1</code>. A machine may draft the bundle, run the regression and compute the net benefit; <strong>it may not assume a human's responsibility for the immovable grades.</strong></li>
+  </ol>
+  <div class="callout warn"><span class="lbl">Normative level</span><b>【MUST】</b> a promotion bundle carries all five: ≥3 independent reproductions, the five-dimension admissibility result, <code>quench.criteria_passed</code> true, a regression-suite digest, and a rollback plan reference. Missing any one means unquenched.</div>
+  <div class="callout warn"><span class="lbl">Normative level</span><b>【MUST NOT】</b> skip human endorsement under the name of "automatic promotion". A machine may propose; the signature must be human.</div>
+  <p>A conforming promotion bundle (governed by <code>schemas/promotion-1.0.schema.json</code>):</p>
+<pre><code>{
+  "promotion_version": "1.0",
+  "promotion_id": "PRM-BUILD-0042",
+  "experience_id": "EXP-BUILD-0042",
+  "target_level": "L3",
+  "target_scope": ["D2"],
+  "reproductions": [
+    {"trace_ref": "trace://build/0427/replay-1", "outcome": "MATCH", "observed_at": "2026-11-24"},
+    {"trace_ref": "trace://build/0431/replay-2", "outcome": "MATCH", "observed_at": "2026-11-26"},
+    {"trace_ref": "trace://build/0438/replay-3", "outcome": "MATCH", "observed_at": "2026-11-29"}
+  ],
+  "human_endorsement": {
+    "endorser_id": "feng-lei",
+    "role": "specification-owner",
+    "signed_at": "2026-12-01",
+    "signature_digest": "sha256:f046a5f5e46a3acbcf8d7605a36db8a5285bb8ce5291914fc02c4a3b78fc3e9d",
+    "scope": ["D2"]
+  },
+  "quench": {
+    "criteria_passed": true,
+    "regression_digest": "sha256:41edc43088a9a5d5c4c8fe1e41ef9cd10b27c1b3c2b12193d870c3f29093ff0b",
+    "canary_window_hours": 168,
+    "shadow_compare_rate": 0.05
+  },
+  "rollback_plan_ref": "runbook://cerebellum/rollback/PRM-BUILD-0042",
+  "created_at": "2026-12-01",
+  "review_after": "2027-06-01",
+  "decided_by": "human"
+}</code></pre>
+  <p>Three details each close a real hole: <code>target_scope</code> declares only <code>D2</code>, so this rule should <strong>never</strong> adjudicate D0/D1; <code>human_endorsement.scope</code> must match <code>target_scope</code>, since signing for less than the rule decides is overreach; and <code>shadow_compare_rate</code> of 0.05 means 5% of live traffic stays cross-checked — <strong>promotion is not the finish line, it is where monitoring starts.</strong></p>
 </section>
 
 <!-- ================= CH5 ================= -->
@@ -601,6 +765,8 @@ flowchart LR
       <tr><td><code>env_profile.accelerator_count</code></td><td>integer</td><td>Number of available accelerator units</td><td>Determines whether parallel or specialized proposals are admissible</td><td>Non-negative integer, example <code>2</code>; Chapter 8</td></tr>
       <tr><td><code>env_profile.memory_tier</code></td><td>enum</td><td>Memory and storage tier</td><td>Determines whether a proposal's memory assumptions hold</td><td>Abstract tier, example <code>HBM_2TIER</code>; Chapter 8</td></tr>
       <tr><td><code>env_profile.interconnect</code></td><td>enum</td><td>Interconnect topology</td><td>Determines data-movement cost assumptions</td><td>Abstract tier, example <code>MESH_2D</code>; Chapter 8</td></tr>
+      <tr><td><code>candidate_hints</code></td><td>object</td><td>Which rules the ranking layer already put first</td><td>Lets the Main Brain skip paths the Cerebellum has already ruled out</td><td>Optional; see 4.7</td></tr>
+      <tr><td><code>candidate_hints.rule_space_exhausted</code></td><td>boolean</td><td>Whether the Cerebellum scanned the whole rule base or only the top-k</td><td>Same symptom, opposite meaning: genuine unknown versus a ranking miss</td><td>Decided by the exhaustive fallback switch in 4.7</td></tr>
     </tbody>
   </table></div>
   <pre style="background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:18px;overflow-x:auto;font-size:12.5px;color:var(--ink2)"><code>{
@@ -637,6 +803,8 @@ flowchart LR
       <tr><td><code>assumptions</code></td><td>string[]</td><td>Unverified premises the proposal relies on</td><td>Lets a reviewer see the proposal's weak points at a glance</td><td>Assumption IDs, examples <code>ENV_STABLE</code> / <code>NO_CONCURRENT_WRITE</code></td></tr>
       <tr><td><code>budget_spent.tokens</code></td><td>integer</td><td>Tokens actually consumed by this request</td><td>Measures Main Brain cost for rate limiting</td><td>Non-negative integer, example <code>980</code>; 5.5</td></tr>
       <tr><td><code>budget_spent.latency_ms</code></td><td>integer</td><td>Actual time consumed by this request</td><td>Measures Main Brain latency for rate limiting</td><td>Non-negative integer (ms), example <code>5400</code>; 5.5</td></tr>
+      <tr><td><code>bundle_hint.recommended_form</code></td><td>enum</td><td>The Main Brain's advice on tabulating versus weighting</td><td>A second opinion on the hardening form, never a promotion</td><td><code>L5A_TABLE</code> / <code>L5B_WEIGHTS</code> / <code>NONE</code>; see 4.7</td></tr>
+      <tr><td><code>bundle_hint.rationale_digest</code></td><td>digest</td><td>Digest of the reasoning behind that advice</td><td>Lets a later reviewer check why tabulation/weighting was suggested</td><td><code>sha256:</code> digest produced via ANS-1</td></tr>
       <tr><td><code>status</code></td><td>enum</td><td>Always "pending verification"</td><td>Eliminates any state called "approved by the Main Brain" at the protocol layer</td><td>Fixed to <code>PENDING_VERIFICATION</code>; 5.4</td></tr>
       <tr><td><code>rationale_binding</code></td><td>object</td><td>Welding credential between the human-readable summary and this proposal</td><td>Prevents "approve A, show B" summary swap</td><td>See ANS-1 subsection below</td></tr>
     </tbody>
@@ -2113,7 +2281,7 @@ flowchart LR
   "payload_format": "ANS-1",
   "traceparent": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
   "auth_ref": "cred-9d02",
-  "ts": "2026-11-21T04:00:00Z",
+  "ts": "2026-12-03T04:00:00Z",
   "ttl_ms": 30000,
   "determinacy_ceiling": "D1"
 }</code></pre>
@@ -3168,7 +3336,7 @@ flowchart LR
 </section>
 
 <footer>
-  <div>ANE Specification: AI-Native Engineering Paradigm for Living Software Systems v0.11.0 · Created by Feng Lei · Formal Release</div>
+  <div>ANE Specification: AI-Native Engineering Paradigm for Living Software Systems v0.13.0 · Created by Feng Lei · Formal Release</div>
   <div style="margin-top:8px">ANE = AI Native Engineering · MD and HTML versions carry identical content</div>
 </footer>
 </main>

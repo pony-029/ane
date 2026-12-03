@@ -1,4 +1,4 @@
-# "ANE Specification: AI-Native Engineering Paradigm for Living Software Systems" v0.11.0 · Formal Release
+# "ANE Specification: AI-Native Engineering Paradigm for Living Software Systems" v0.13.0 · Formal Release
 
 > **ANE Specification — AI-Native Engineering Paradigm for Living Software Systems**
 >
@@ -8,7 +8,7 @@
 >
 > ANE = **AI Native Engineering** · static-dynamic integration · dual-brain collaboration · Memory Moat · unified development and maintenance · governance and resilience · verifiable and adoptable
 >
-> Version: **v0.12.0**　|　Date: 2026-11-23　|　Form: Formal Release
+> Version: **v0.13.0**　|　Date: 2026-12-03　|　Form: Formal Release
 >
 > This specification is expressed in a **general paradigm language**, not bound to any specific product, framework, or engineering implementation, and applies to all teams building AI-native software systems.
 >
@@ -415,6 +415,199 @@ Three iron rules constrain the ladder:
 2. **【MUST】Narrow the scope as the level rises**: L3 and above must declare `scope_of_validity`. Beyond that scope the rule is wrong by construction; the higher the level, the narrower the scope allowed.
 3. **【MUST】Fall back to L1, not L0**: when a staleness probe fires, the fallback target is the replayable trace rather than the raw text — only replay can tell "the rule is wrong" from "the world changed". Returning to L0 abandons the ability to locate the cause.
 
+### 4.7 Weighted Cerebellum: allowed to propose, forbidden to decide
+
+> Corresponds to Axiom 3 and 4.4. A popular claim says: train the rule base offline into a few tens of megabytes of neural weights, replace the whole if-else tree with one forward pass, and get "milliseconds at zero tokens". The claim holds for **throughput** and fails for **determinism**. This section does not reject it; it cuts it to the only admissible size.
+
+The conflict has to be stated first, because everything below rests on it:
+
+- A forward pass yields a float. **It does not know when it is wrong.** A rule hit lets you ask which rule fired and why; a weight hit lets you ask only what the score was.
+- Floating-point reduction order is not unique. The same weights over the same input produce different least-significant bits across SIMD widths or reduction trees, so the result is **not byte-reproducible across hosts**, and replay is a hard requirement.
+- Worst of all, it violates no-speculation: a rule that does not exist yields a verdict that looks identical to a rule hit in the ledger. That is exactly the contamination 4.4 uses `UnknownSignal` to stop.
+
+Hence one non-negotiable division of labour: **the weights shrink N candidates to k; the symbolic layer must decide among those k.** The industry calls this "neural propose, symbolic dispose"; in ANE it is the only admissible form.
+
+| Hard boundary | Requirement | How it is judged |
+|---|---|---|
+| **【MUST NOT】Weight adjudication** | `layer` may only be `RANKING_ONLY`; a `DECISION` value is a role inversion regardless of accuracy | Manifest gate: any `layer` other than `RANKING_ONLY` is rejected (`schemas/paw-1.0.schema.json`) |
+| **【MUST NOT】Touch the immovable grades** | `forbidden_scopes` must list both `D0` and `D1`; probabilistic ranking is never the adjudication entry for those grades | Manifest gate: missing either grade is rejected |
+| **【MUST】Bit-exact reproducibility** | Quantise to `int8` / `int4` and fix the reduction order to `fixed_sequential` or `fixed_pairwise`; `hardware_native` is unreproducible by definition | Two-host comparison over identical input; the artefact digests must match (`weights.determinism_evidence`) |
+| **【MUST】Zero missed candidates** | `false_negatives` must be 0 on the golden set and `recall` ≥ 0.999 | Shadow-equivalence test: the winning rule must appear inside `top_k` |
+| **【MUST】A workable fallback** | `fallback` may not be `none`; when a bundle is unavailable, stale, or its tag misses, the implementation must fall back to a purely symbolic full scan | Bundle-outage drill: blocking the weights must not lower the pass rate of routine cases |
+
+The third boundary deserves its own paragraph: **a rule dropped from top-k is a rule the symbolic layer will never know it dropped.** The ranking layer has no "I am unsure" output — it quietly returns k candidates. A missed candidate is therefore not slowness but a **silent wrong answer**, which is the same red line as 4.4.
+
+> **【MUST】Exhaustive fallback switch**: when every candidate inside `top_k` fails symbolic evaluation, the implementation must fall back to a full rule-base scan rather than throwing `UnknownSignal` directly. Reason: a ranking miss and "there is genuinely no rule" are indistinguishable from the outside, and only a full scan separates them.
+
+**PAW is not a new organ but a second form of L5.** The top of the ladder used to have one landing shape; it now forks:
+
+| Form | Landing shape | Explainability | When to use |
+|---|---|---|---|
+| **L5a tabulation** | Compile-time constant table, perfect hash, decision table | Fully explainable, inspectable row by row | The default; if it fits in memory, choose it |
+| **L5b weighting** | Offline-trained micro-weights used only for ranking | Opaque; only a score | Only when the L5a table is large enough to hurt load time or cache hit rate |
+
+The order is **L5a first, L5b second**, not a tie. Weighting solves "the table is too big", not "the rules are too complex"; handing rule complexity to weights trades one opaque thing for another.
+
+- **【MUST NOT】** raise `layer` from `RANKING_ONLY` to `DECISION` on the grounds of higher accuracy. Accuracy is not determinism: 99.9% accuracy means one input in a thousand is quietly judged wrong.
+- **【MUST】** bind each bundle to a single `capability` and a single `extractor_id` version. With a multi-purpose bundle and a drifted extractor, the ranking result cannot be attributed.
+- **【MUST】** keep a bundle's `review_after` no later than the earliest review date of its source experiences (6.6). Weights age faster than rules — they cannot even say why they are stale.
+
+A conforming bundle manifest (governed by `schemas/paw-1.0.schema.json`, directly admissible to the gate):
+
+```json
+{
+  "paw_version": "1.0",
+  "bundle_id": "paw-semantic-routing-01",
+  "capability": "route build-failure signals to candidate triage rules",
+  "layer": "RANKING_ONLY",
+  "tag_space": {
+    "extractor_id": "tagx-buildsig-2.1",
+    "tag_bits": 128,
+    "collision_policy": "MISS_ON_COLLISION"
+  },
+  "weights": {
+    "format": "int8",
+    "size_kb": 3072,
+    "reduction_order": "fixed_pairwise",
+    "determinism_evidence": "sha256:38f07c18f0f5b5e9b728270c1498622ad5a44b7957846e123ba469f2b265f4e4"
+  },
+  "shadow_equivalence": {
+    "golden_set_digest": "sha256:edcb5343efacefc4d4ca96863e2165449a0fb1b53fc678dea6360f77a3768b6e",
+    "top_k": 16,
+    "recall": 1.0,
+    "false_negatives": 0
+  },
+  "forbidden_scopes": ["D0", "D1"],
+  "fallback": "symbolic_only",
+  "owner": "cerebellum-platform",
+  "created_at": "2026-12-01",
+  "review_after": "2027-06-01",
+  "lineage": {
+    "source_experiences": ["EXP-BUILD-0041", "EXP-BUILD-0042"],
+    "training_ref": "train://paw/semantic-routing/2026-11"
+  }
+}
+```
+
+Note the manifest: `size_kb` is 3 MB and `top_k` is 16 — **that is the size a micro-weight bundle should have.** A proposal claiming that a few tens of megabytes can replace an entire decision tree is usually replacing a tree that should never have been written as a tree.
+
+### 4.8 Semantic extreme tags and the two-stage cache: not recomputing an old problem
+
+> Corresponds to 4.4 and 6.2. Under high concurrency the expensive part is not the verdict but **deciding whether this problem has been seen before**. This section splits that decision in two: a probabilistic stage that blocks the bulk of misses, and an exact stage that confirms equivalence.
+
+A distinction that is routinely blurred: **a digest and a tag are not the same thing.** A digest detects tampering (flip one bit and everything changes); a tag decides equivalence (irrelevant differences must not change it). Using a digest as a cache key turns two semantically identical requests into two distinct ones and drives the hit rate to zero.
+
+A conforming semantic extreme tag satisfies three properties at once:
+
+1. **Determinism**: same input and same `extractor_id` version must yield the same tag. Extraction may not use randomness, timestamps, or iteration over an unordered hash set.
+2. **Noise immunity**: differences irrelevant to the verdict — whitespace, comments, identifier renaming, equivalent associativity — must not change the tag. Weak noise immunity makes the cache useless.
+3. **Detectable collision**: collisions are allowed but must surface at the exact stage. **"It looks similar, reuse it" is forbidden.**
+
+The two stages:
+
+```mermaid
+flowchart LR
+    A[New task] --> B["Stage 1: Bloom pre-filter<br/>O(1) existence test"]
+    B -->|maybe present| C["Stage 2: exact tag comparison<br/>tag + extractor version + rule-base version"]
+    B -->|definitely absent| D["Full First Fit / Best Fit search"]
+    C -->|all three match| E["Hit: reuse the candidate set"]
+    C -->|any mismatch (incl. collision)| D
+    D --> F["Write to cache<br/>（with a version fingerprint）"]
+```
+
+**Why may a probabilistic structure be used here but not for adjudication in 4.7?** Because the error is one-sided. A Bloom filter has false positives and no false negatives: a false positive costs one extra exact comparison, and it can never declare a stored problem "never seen" and drop it. **A probabilistic structure that can only make you do extra work, never less work, is admissible inside a deterministic system.** Using one to hand out verdicts makes the error two-sided, which is what 4.7 forbids.
+
+- **【MUST NOT】** reuse an existing verdict on a tag collision. `collision_policy` allows only `MISS_ON_COLLISION` — a collision counts as a miss and re-enters the full search.
+- **【MUST】** include at least three elements in the cache key: the tag, the `extractor_id` version, and the rule-base version. A change in any of them invalidates the whole cache.
+- **【MUST】** let a cache entry inherit the `review_after` of its source experience; when that experience retires, the derived entries must be cleared in cascade (aligned with the degradation linkage in 24.3 and the right to be forgotten in 24.4).
+
+The third rule is the real incident source: **a rule base updated while the cache stays warm answers the new world with the old rule's verdict.** Nothing errors, nothing alerts; "we changed the rule and it did not take effect" simply becomes an unsolved case.
+
+> **First Fit and Best Fit, correctly related**: First Fit is the **fast filter** (stop at the first slot that satisfies the constraints, which covers the vast majority of routine cases); Best Fit is the **fine adjustment** (choose the cheapest candidate under the cost model, for ample budgets or obvious conflicts). Choosing between them is itself a D2/D3 decision — see 4.9 — but it chooses **how much budget to spend searching**, not **what the answer is**.
+
+### 4.9 Load adaptation and verdict stability: only the budget may vary
+
+> Corresponds to 4.4 and 12.x. A system should of course sense load. But when sensing load slides into swapping the decision logic, reproducibility is gone: the same input gets two answers, one in the morning and one at midnight, and nobody can reproduce either.
+
+A common category error first: **FIFO is not an adjudication policy, it is a queueing policy.** What may adapt is the **budget** (candidate width k, search depth, shadow-comparison sampling rate, uplink wait); what may not adapt is the **decision function** (same input + same rule-base version + same determinism grade → same verdict).
+
+Three non-negotiables:
+
+| Non-negotiable | Meaning | Counter-example (a violation) |
+|---|---|---|
+| **【MUST NOT】Verdict varies with load** | Load may change how much budget is spent finding the answer, never what the answer is | Best Fit when idle, a looser criterion under load, so the same input flips |
+| **【MUST NOT】D0/D1 participate in adaptation** | These grades have no "save some compute" option, only "follow the rule" or "raise a hand" | Degrading a D1 request to heuristic approval under load |
+| **【MUST】Record every switch** | Each switch records the trigger metric, threshold, policy id before and after, and the timestamp; replay must be possible | One "system busy" log line that cannot reconstruct which budget was in force |
+
+**Thresholds need hysteresis.** A single threshold makes the system oscillate around it: as soon as load crosses the line it turns conservative, as soon as it drops back it turns aggressive, and real throughput ends up below a fixed policy. The hysteresis band must exceed the jitter of one full request cycle — control-theory common sense that the "dynamic threshold" narrative routinely forgets.
+
+- **【MUST】** export the adaptive state machine as a "policy trace" and archive it with the 4.1 replay. Adaptation without a trace is unauditable.
+- **【MUST NOT】** introduce any randomisation under the name of adaptation (jittered backoff excepted, and it must be bounded). Randomisation permanently destroys "same input, same output".
+
+**Quenching an experience: from one success to one hard rule.** The Main Brain solving an unknown problem is one observation; turning it into a Cerebellum rule needs an auditable pipeline, not the phrase "auto-package":
+
+```mermaid
+flowchart LR
+    A["Main Brain proposes<br/>（uplink → downlink）"] --> B["Land an L0 trace<br/>replayable"]
+    B --> C{"≥3 independent reproductions<br/>same verdict AND same reason"}
+    C -->|no| H["Stay in the Hippocampus<br/>retrieval only"]
+    C -->|yes| D{"Five-dimension admissibility<br/>（4.5）"}
+    D -->|any fail| H
+    D -->|all pass| E["Emit a promotion bundle"]
+    E --> F{"Touches D0/D1?"}
+    F -->|yes| G["Human endorsement<br/>scope must cover target_scope"]
+    F -->|no| I["Delegated gate decides"]
+    G --> J["Regression suite + canary window<br/>（quench）"]
+    I --> J
+    J --> K["Write into the Cerebellum<br/>with a rollback plan"]
+    K --> L["Continuous shadow comparison<br/>（6.6）"]
+```
+
+Three steps in this pipeline **cannot be automated**, and the reason matters more than the rule:
+
+1. **Reproductions must use different traces.** Replaying one trace three times is one observation viewed thrice. Each `trace_ref` in `reproductions` must therefore be distinct; the gate rejects duplicates.
+2. **The reason must match.** Two reproductions that agree on the verdict but disagree on the reason are a coincidence, not a regularity. `outcome` is `MATCH` only when the same verdict follows from the same reason — the anti-self-deception stance of 7.2 applied to the Cerebellum.
+3. **D0/D1 endorsement cannot be delegated.** When `decided_by` is `delegated_gate`, `target_scope` may not contain `D0`/`D1`. A machine may draft the bundle, run the regression and compute the net benefit; **it may not assume a human's responsibility for the immovable grades.**
+
+- **【MUST】** a promotion bundle carries all five: ≥3 independent reproductions, the five-dimension admissibility result, `quench.criteria_passed` true, a regression-suite digest, and a rollback plan reference. Missing any one means unquenched.
+- **【MUST NOT】** skip human endorsement under the name of "automatic promotion". A machine may propose; the signature must be human.
+
+A conforming promotion bundle (governed by `schemas/promotion-1.0.schema.json`):
+
+```json
+{
+  "promotion_version": "1.0",
+  "promotion_id": "PRM-BUILD-0042",
+  "experience_id": "EXP-BUILD-0042",
+  "target_level": "L3",
+  "target_scope": ["D2"],
+  "reproductions": [
+    {"trace_ref": "trace://build/0427/replay-1", "outcome": "MATCH", "observed_at": "2026-11-24"},
+    {"trace_ref": "trace://build/0431/replay-2", "outcome": "MATCH", "observed_at": "2026-11-26"},
+    {"trace_ref": "trace://build/0438/replay-3", "outcome": "MATCH", "observed_at": "2026-11-29"}
+  ],
+  "human_endorsement": {
+    "endorser_id": "feng-lei",
+    "role": "specification-owner",
+    "signed_at": "2026-12-01",
+    "signature_digest": "sha256:f046a5f5e46a3acbcf8d7605a36db8a5285bb8ce5291914fc02c4a3b78fc3e9d",
+    "scope": ["D2"]
+  },
+  "quench": {
+    "criteria_passed": true,
+    "regression_digest": "sha256:41edc43088a9a5d5c4c8fe1e41ef9cd10b27c1b3c2b12193d870c3f29093ff0b",
+    "canary_window_hours": 168,
+    "shadow_compare_rate": 0.05
+  },
+  "rollback_plan_ref": "runbook://cerebellum/rollback/PRM-BUILD-0042",
+  "created_at": "2026-12-01",
+  "review_after": "2027-06-01",
+  "decided_by": "human"
+}
+```
+
+Three details each close a real hole: `target_scope` declares only `D2`, so this rule should **never** adjudicate D0/D1 and the gate reports a violation if it appears there; `human_endorsement.scope` must match `target_scope`, since signing for less than the rule decides is overreach; and `shadow_compare_rate` of 0.05 means 5% of live traffic stays cross-checked against the Main Brain — **promotion is not the finish line, it is where monitoring starts.**
+
 ---
 
 ## Chapter 5: Main Brain Specification and the Neurotransmitter Protocol NTP
@@ -533,6 +726,10 @@ Trigger conditions (any one of three): no local rule hit (`UnknownSignal`), thre
 | `env_profile.accelerator_count` | integer | Number of available accelerator units | Determines whether parallel or specialized proposals are admissible | Non-negative integer, example `2`; Chapter 8 |
 | `env_profile.memory_tier` | enum | Memory and storage tier | Determines whether a proposal's memory assumptions hold | Abstract tier, example `HBM_2TIER`; Chapter 8 |
 | `env_profile.interconnect` | enum | Interconnect topology | Determines data-movement cost assumptions | Abstract tier, example `MESH_2D`; Chapter 8 |
+| `candidate_hints` | object | Which rules the ranking layer already put first | Lets the Main Brain skip paths the Cerebellum has already ruled out | Optional; see 4.7 |
+| `candidate_hints.rule_space_exhausted` | boolean | Whether the Cerebellum scanned the whole rule base or only the top-k | Same symptom, opposite meaning: genuine unknown versus a ranking miss | Decided by the exhaustive fallback switch in 4.7 |
+
+> **`rule_space_exhausted` is the field implementers drop first and should keep last.** Without it the Main Brain cannot tell two situations apart when it receives "no local rule hit": the Cerebellum has never seen this class of problem, or its ranking layer failed to lift the right rule into the top-k. The first calls for an original answer from the Main Brain, the second for a ranking repair — opposite responses to a payload that carries only `UNKNOWN`.
 
 **Downlink (Main Brain → Cerebellum): proposal and intent binding**
 
@@ -573,6 +770,8 @@ Trigger conditions (any one of three): no local rule hit (`UnknownSignal`), thre
 | `assumptions` | string[] | Unverified premises the proposal relies on | Lets a reviewer see the proposal's weak points at a glance | Assumption IDs, examples `ENV_STABLE` / `NO_CONCURRENT_WRITE` |
 | `budget_spent.tokens` | integer | Tokens actually consumed by this request | Measures Main Brain cost for rate limiting | Non-negative integer, example `980`; 5.5 |
 | `budget_spent.latency_ms` | integer | Actual time consumed by this request | Measures Main Brain latency for rate limiting | Non-negative integer (ms), example `5400`; 5.5 |
+| `bundle_hint.recommended_form` | enum | The Main Brain's advice on tabulating versus weighting | A second opinion on the hardening form, never a promotion | `L5A_TABLE` / `L5B_WEIGHTS` / `NONE`; see 4.7 |
+| `bundle_hint.rationale_digest` | digest | Digest of the reasoning behind that advice | Lets a later reviewer check why tabulation/weighting was suggested | `sha256:` digest produced via ANS-1 |
 | `status` | enum | Always "pending verification" | Eliminates any state called "approved by the Main Brain" at the protocol layer | Fixed to `PENDING_VERIFICATION`; 5.4 |
 | `rationale_binding` | object | Welding credential between the human-readable summary and this proposal | Prevents "approve A, show B" summary swap | See ANS-1 subsection below |
 
@@ -1090,6 +1289,11 @@ When confidence reaches **99%**, enter grey release rather than waiting for 100%
 | Negative-knowledge hit rate | repeated attempts blocked by excluded paths / all repeated attempts | ↑ directly reflects avoided token waste |
 | Rule drift rate | rules whose shadow agreement falls below threshold / rules in service | ↓ |
 | Zombie-rule share | rules past their review horizon or without an owner / rules in service | = 0 (red line) |
+| Ranking miss count | golden-set cases whose winning rule fell outside `top_k` / all golden-set cases | = 0 (red line; a miss is a silent wrong answer, 4.7) |
+| Collision-reuse count | verdicts reused across a tag collision / total hits | = 0 (red line; 4.8) |
+| Verdict-drift events | same input receiving different verdicts under different load / total decisions | = 0 (red line; 4.9) |
+| Policy-switch frequency | adaptive budget switches / unit time | observation item; a high value indicates missing hysteresis |
+| Weight coverage | requests ranked by micro-weights / all Cerebellum requests | observation item; acceptable only while missed candidates stay at zero |
 
 ### 12.2 Anti-pattern list (explicit "don'ts")
 
@@ -1110,6 +1314,10 @@ When confidence reaches **99%**, enter grey release rather than waiting for 100%
 | Recording conclusions without processes | After a model upgrade the experience is neither safe to use nor possible to retire | Record process memory and brain-side metadata (6.5) |
 | Promoting once and forever | After drift the rule misjudges silently, worse than no rule | Review horizon + shadow comparison + three outcomes (6.6) |
 | Turning negative experience into a positive rule | Over-generalization: "this path fails" misread as "another must succeed" | Negative experience enters the negative case set only (6.5) |
+| Weights deciding directly (`layer` other than `RANKING_ONLY`) | Replaces decidable rules with floats; a wrong verdict is unexplainable and unreproducible across hosts | Weights rank, the symbolic layer decides (4.7) |
+| Reusing a verdict after a tag collision | Answers B with A's answer — a silent misjudgement with no alert | A collision is a miss; re-enter the full search (4.8) |
+| Swapping decision logic when load rises | Same input, different verdict; incidents become unreproducible | Adjust budget, never the decision; D0/D1 excluded (4.9) |
+| Replaying one trace N times as N reproductions | One observation counted as N pieces of evidence | Reproductions must use distinct traces with matching reasons (4.9) |
 
 ---
 
@@ -2779,7 +2987,7 @@ flowchart LR
 | `fitness_tier` | enum | Legacy fitness tier T1–T4 | One-size-fits-all conversion is unsafe | 43.2 tiering |
 | `target_tier` | enum | Target maturity L0–L5, or unchanged | Completion criteria need a decidable target | Ch.26 maturity model |
 | `stages` | array | Five surgery stages with exit-verification evidence | Stage ⑤ must pass before ⑥ may open | 43.3 exit verification |
-| `gray_release` | array/object | Current grey-release step and diff ratio | Release must stop when diff exceeds threshold | 43.4 dual-track discipline |
+| `gray_release` | object | Current grey-release step and diff ratio | Release must stop when diff exceeds threshold | 43.4 dual-track discipline |
 | `data_migration` | array | Four temperature layers with strategies and forbidden flags | Prevents direct copy of runtime memory state | 43.5 + 41.1 |
 | `non_convertible` | array | Non-convertible components and external-declaration state | T3/T4 must not pose as converted | 43.6 |
 | `completion` | object | Five boolean completion criteria | Completion must be checkable item by item | 43.7 |
@@ -3109,6 +3317,13 @@ flowchart LR
 | CI evidence receipt | A real API-queried workflow run record and conclusion, not a local simulation | Original (engineering practice) | README · `tools/setup_branch_protection.py --check` | CI Evidence Receipt |
 | Cerebellar admissibility | Five gates an experience must pass at once to enter the Cerebellum: decidable, stable, sharp boundary, observable staleness, positive net benefit | Original (criteria) | 4.5 | Cerebellar Admissibility |
 | Distillation ladder | The six-level path compressing experience from free trace to compiled baseline; level skipping is forbidden | Original (process model) | 4.6 | Distillation Ladder |
+| Weighted Cerebellum | Rules trained offline into micro neural weights and inferred locally; in this specification it may rank only, never decide | Adopted (Program-as-Weights idea) + narrowed here | 4.7 · `schemas/paw-1.0.schema.json` | Weighted Cerebellum |
+| Ranking layer | A component that emits candidates and their order but never a verdict; its correctness is measured by whether it drops the right rule | Original (role split) | 4.7 | Ranking Layer |
+| Exhaustive fallback | Reverting to a full rule-base scan when every candidate fails, so that "a ranking miss" and "genuinely no rule" can be told apart | Original (engineering constraint) | 4.7 | Exhaustive Fallback |
+| Semantic extreme tag | A fingerprint built for equivalence rather than tamper detection: synonymous inputs share it, irrelevant differences do not move it | Original (conceptual distinction) | 4.8 | Semantic Extreme Tag |
+| Two-stage cache | A probabilistic pre-filter followed by an exact comparison | Adopted (Bloom filter idea) + adapted here | 4.8 | Two-Stage Cache |
+| Quenching | Hardening an experience into a rule after N independent reproductions, regression, and a canary window | Adopted (heat-treatment metaphor) + defined here | 4.9 · `schemas/promotion-1.0.schema.json` | Quenching |
+| Verdict drift | The same input yielding different verdicts under different load or at different times; a red line here | Original (failure mode) | 4.9 · 12.1 | Verdict Drift |
 | Process memory | Decomposition skeletons, retrieval paths and negative knowledge distilled from Main Brain assistance, recorded in six kinds | Original (memory classification) | 6.5 | Process Memory |
 | Zombie instinct | A rule still executing after its review horizon or after failing, with silent and unnoticed errors | Original (failure mode) | 6.6 · 12.2 | Zombie Instinct |
 

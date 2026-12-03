@@ -46,6 +46,7 @@
     "D2",
     "D3",
     "DEBUG",
+    "DECISION",
     "DEGRADED",
     "DUAL_TRACK",
     "EXIT_VERIFIED",
@@ -61,9 +62,11 @@
     "L4",
     "L5",
     "MCP",
+    "MISS_ON_COLLISION",
     "NOT_STARTED",
     "NTP",
     "OPTIONAL",
+    "RANKING_ONLY",
     "RECOMMENDED",
     "REQUIRED",
     "RESULT_REPORT",
@@ -81,18 +84,34 @@
     "UnknownSignal",
     "VETO",
     "W3C",
+    "attempt_count",
     "attestation_digest",
     "auth_ref",
     "binding",
     "binding_digest",
     "brain_meta",
     "budget_hint",
+    "budget_hint.max_latency_ms",
+    "budget_hint.max_tokens",
+    "budget_hint.priority",
+    "budget_spent.latency_ms",
+    "budget_spent.tokens",
+    "bundle_hint.rationale_digest",
+    "bundle_hint.recommended_form",
+    "candidate.digest",
+    "candidate.format",
+    "candidate_hints",
+    "candidate_hints.rule_space_exhausted",
     "canonicalize",
     "capabilities",
+    "capability",
     "card_digest",
     "card_version",
+    "collision_policy",
     "completion",
+    "confidence",
     "conformity_passed",
+    "context_digest",
     "conversion_digest",
     "conversion_id",
     "conversion_version",
@@ -105,22 +124,40 @@
     "determinacy_ceiling",
     "diff_ratio",
     "digest",
+    "direction",
     "disposition",
+    "env_profile.accelerator_count",
+    "env_profile.interconnect",
+    "env_profile.memory_tier",
+    "env_profile.processor_capability",
+    "error_code",
     "evidence_refs",
     "exit_verified",
+    "extractor_id",
+    "fallback",
+    "false_negatives",
     "fitness_tier",
+    "fixed_pairwise",
+    "fixed_sequential",
     "forbidden",
+    "forbidden_scopes",
     "from",
     "gray",
     "gray_release",
+    "hardware_native",
     "human_signoff",
+    "int4",
+    "int8",
     "iop_version",
+    "layer",
     "ledger_archived",
     "level",
     "max_recursion_depth",
     "members",
     "msg_id",
     "non_convertible",
+    "none",
+    "ntp_version",
     "observation_cycle_done",
     "old_retired_or_declared",
     "organism_id",
@@ -129,7 +166,10 @@
     "payload_ref",
     "previous_level_evidence",
     "proposal_id",
+    "quench.criteria_passed",
+    "rationale_binding",
     "rationale_digest",
+    "recall",
     "review_after",
     "rollback_ready",
     "schemas/conversion-1.0.schema.json",
@@ -138,8 +178,10 @@
     "scope_of_validity",
     "sha256:",
     "shadow_compare",
+    "signal_type",
     "stages",
     "state",
+    "status",
     "strategy",
     "suite_digest",
     "suite_id",
@@ -149,12 +191,14 @@
     "to",
     "tools/check_all.py",
     "tools/validate_ntp.py",
+    "top_k",
     "traceparent",
     "translation_of",
     "ts",
     "ttl_ms",
     "type",
-    "validate"
+    "validate",
+    "weights.determinism_evidence"
   ],
   "provenance": {
     "previous_level_evidence": {
@@ -176,6 +220,182 @@
     "shadow_compare": {
       "source_type": "本文原创",
       "evidence_ref": "ANE规范-AI原生软件生命体工程范式-DEBUG开发版.md:813"
+    },
+    "DECISION": {
+      "source_type": "本文原创（PAW / 升格契约字段）",
+      "evidence_ref": "schemas/paw-1.0.schema.json:38"
+    },
+    "MISS_ON_COLLISION": {
+      "source_type": "本文原创（PAW / 升格契约字段）",
+      "evidence_ref": "schemas/paw-1.0.schema.json:63"
+    },
+    "RANKING_ONLY": {
+      "source_type": "本文原创（PAW / 升格契约字段）",
+      "evidence_ref": "schemas/paw-1.0.schema.json:37"
+    },
+    "capability": {
+      "source_type": "本文原创（PAW / 升格契约字段）",
+      "evidence_ref": "schemas/paw-1.0.schema.json:29"
+    },
+    "collision_policy": {
+      "source_type": "本文原创（PAW / 升格契约字段）",
+      "evidence_ref": "schemas/paw-1.0.schema.json:47"
+    },
+    "extractor_id": {
+      "source_type": "本文原创（PAW / 升格契约字段）",
+      "evidence_ref": "schemas/paw-1.0.schema.json:45"
+    },
+    "fallback": {
+      "source_type": "本文原创（PAW / 升格契约字段）",
+      "evidence_ref": "schemas/paw-1.0.schema.json:15"
+    },
+    "false_negatives": {
+      "source_type": "本文原创（PAW / 升格契约字段）",
+      "evidence_ref": "schemas/paw-1.0.schema.json:114"
+    },
+    "fixed_pairwise": {
+      "source_type": "本文原创（PAW / 升格契约字段）",
+      "evidence_ref": "schemas/paw-1.0.schema.json:97"
+    },
+    "fixed_sequential": {
+      "source_type": "本文原创（PAW / 升格契约字段）",
+      "evidence_ref": "schemas/paw-1.0.schema.json:96"
+    },
+    "forbidden_scopes": {
+      "source_type": "本文原创（PAW / 升格契约字段）",
+      "evidence_ref": "schemas/paw-1.0.schema.json:14"
+    },
+    "hardware_native": {
+      "source_type": "本文原创（PAW / 升格契约字段）",
+      "evidence_ref": "schemas/paw-1.0.schema.json:98"
+    },
+    "int4": {
+      "source_type": "本文原创（PAW / 升格契约字段）",
+      "evidence_ref": "schemas/paw-1.0.schema.json:83"
+    },
+    "int8": {
+      "source_type": "本文原创（PAW / 升格契约字段）",
+      "evidence_ref": "schemas/paw-1.0.schema.json:82"
+    },
+    "layer": {
+      "source_type": "本文原创（PAW / 升格契约字段）",
+      "evidence_ref": "schemas/paw-1.0.schema.json:10"
+    },
+    "none": {
+      "source_type": "本文原创（PAW / 升格契约字段）",
+      "evidence_ref": "schemas/paw-1.0.schema.json:159"
+    },
+    "recall": {
+      "source_type": "本文原创（PAW / 升格契约字段）",
+      "evidence_ref": "schemas/paw-1.0.schema.json:113"
+    },
+    "top_k": {
+      "source_type": "本文原创（PAW / 升格契约字段）",
+      "evidence_ref": "schemas/paw-1.0.schema.json:112"
+    },
+    "weights.determinism_evidence": {
+      "source_type": "本文原创（PAW / 升格契约字段）",
+      "evidence_ref": "schemas/paw-1.0.schema.json:76"
+    },
+    "quench.criteria_passed": {
+      "source_type": "本文原创（升格契约字段）",
+      "evidence_ref": "schemas/promotion-1.0.schema.json:139"
+    },
+    "attempt_count": {
+      "source_type": "本文契约字段（NTP 1.1 字段表）",
+      "evidence_ref": "schemas/ntp-1.1.schema.json:168"
+    },
+    "budget_hint.max_latency_ms": {
+      "source_type": "本文契约字段（NTP 1.1 字段表）",
+      "evidence_ref": "schemas/ntp-1.1.schema.json:55"
+    },
+    "budget_hint.max_tokens": {
+      "source_type": "本文契约字段（NTP 1.1 字段表）",
+      "evidence_ref": "schemas/ntp-1.1.schema.json:54"
+    },
+    "budget_hint.priority": {
+      "source_type": "本文契约字段（NTP 1.1 字段表）",
+      "evidence_ref": "schemas/ntp-1.1.schema.json:56"
+    },
+    "budget_spent.latency_ms": {
+      "source_type": "本文契约字段（NTP 1.1 字段表）",
+      "evidence_ref": "schemas/ntp-1.1.schema.json:238"
+    },
+    "budget_spent.tokens": {
+      "source_type": "本文契约字段（NTP 1.1 字段表）",
+      "evidence_ref": "schemas/ntp-1.1.schema.json:237"
+    },
+    "bundle_hint.rationale_digest": {
+      "source_type": "本文契约字段（NTP 1.1 字段表）",
+      "evidence_ref": "schemas/ntp-1.1.schema.json:282"
+    },
+    "bundle_hint.recommended_form": {
+      "source_type": "本文契约字段（NTP 1.1 字段表）",
+      "evidence_ref": "schemas/ntp-1.1.schema.json:328"
+    },
+    "candidate.digest": {
+      "source_type": "本文契约字段（NTP 1.1 字段表）",
+      "evidence_ref": "schemas/ntp-1.1.schema.json:218"
+    },
+    "candidate.format": {
+      "source_type": "本文契约字段（NTP 1.1 字段表）",
+      "evidence_ref": "schemas/ntp-1.1.schema.json:217"
+    },
+    "candidate_hints": {
+      "source_type": "本文契约字段（NTP 1.1 字段表）",
+      "evidence_ref": "schemas/ntp-1.1.schema.json:179"
+    },
+    "candidate_hints.rule_space_exhausted": {
+      "source_type": "本文契约字段（NTP 1.1 字段表）",
+      "evidence_ref": "schemas/ntp-1.1.schema.json:184"
+    },
+    "confidence": {
+      "source_type": "本文契约字段（NTP 1.1 字段表）",
+      "evidence_ref": "schemas/ntp-1.1.schema.json:281"
+    },
+    "context_digest": {
+      "source_type": "本文契约字段（NTP 1.1 字段表）",
+      "evidence_ref": "schemas/ntp-1.1.schema.json:118"
+    },
+    "direction": {
+      "source_type": "本文契约字段（NTP 1.1 字段表）",
+      "evidence_ref": "schemas/ntp-1.1.schema.json:9"
+    },
+    "env_profile.accelerator_count": {
+      "source_type": "本文契约字段（NTP 1.1 字段表）",
+      "evidence_ref": "schemas/ntp-1.1.schema.json:84"
+    },
+    "env_profile.interconnect": {
+      "source_type": "本文契约字段（NTP 1.1 字段表）",
+      "evidence_ref": "schemas/ntp-1.1.schema.json:86"
+    },
+    "env_profile.memory_tier": {
+      "source_type": "本文契约字段（NTP 1.1 字段表）",
+      "evidence_ref": "schemas/ntp-1.1.schema.json:85"
+    },
+    "env_profile.processor_capability": {
+      "source_type": "本文契约字段（NTP 1.1 字段表）",
+      "evidence_ref": "schemas/ntp-1.1.schema.json:83"
+    },
+    "error_code": {
+      "source_type": "本文契约字段（NTP 1.1 字段表）",
+      "evidence_ref": "schemas/ntp-1.1.schema.json:116"
+    },
+    "ntp_version": {
+      "source_type": "本文契约字段（NTP 1.1 字段表）",
+      "evidence_ref": "schemas/ntp-1.1.schema.json:8"
+    },
+    "rationale_binding": {
+      "source_type": "本文契约字段（NTP 1.1 字段表）",
+      "evidence_ref": "schemas/ntp-1.1.schema.json:322"
+    },
+    "signal_type": {
+      "source_type": "本文契约字段（NTP 1.1 字段表）",
+      "evidence_ref": "schemas/ntp-1.1.schema.json:115"
+    },
+    "status": {
+      "source_type": "本文契约字段（NTP 1.1 字段表）",
+      "evidence_ref": "schemas/ntp-1.1.schema.json:285"
     }
   },
   "scopes": {

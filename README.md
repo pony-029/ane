@@ -18,11 +18,13 @@ ANE（AI Native Engineering，AI 原生工程）是一套面向 AI Agent 时代�
 
 ## 当前版本
 
-**v0.12.0**（2026-11-23）— 小脑经验准入与过程沉淀层。
+**v0.13.0**（2026-12-03）— 权重化的边界层。
 
-第十四轮新增：§4.5 小脑经验准入判据（五维：可判定性 / 稳定度 / 边界清晰 / 失效可观测 / 净收益，附可升格与禁止升格两张清单）；§4.6 经验蒸馏阶梯 L0–L5（禁止跨级、级别越高适用域越窄、失效回退 L1 而非 L0）；§6.5 过程经验六分类（结论 / 程序 / 判据 / 否决 / 提问 / 门禁，各自独立升格去向与强制字段，回答"大脑的协助过程能否成为小脑经验"）；§6.6 经验老化、复审与退役（复审期分级、影子比对、三态复审、僵尸规则红线）；新增 `schemas/experience-1.0.schema.json` 与经验语义校验（跨级升格、不可观测规则、否决型固化、退役留级四类硬拦截）；修正 §18.2 关于"永久脱离大模型调用"的失真表述。负向用例增至 13 条。上一轮（v0.11.0）完成门禁自证与 CI 实证。统一命令：`python tools/check_all.py --self-test`。
+第十五轮新增：§4.7 权重化小脑的受限形态（PAW 只许排序、不许判决；`RANKING_ONLY` 限定、D0/D1 禁入、位级可复现、零漏候选、全量兜底开关；L5 分化为表化 L5a 与权重化 L5b，且须先表后权）；§4.8 语义极标记与双阶缓存（极标记三性质、Bloom 单侧错误原理、碰撞即未命中、缓存键三要素与级联失效）；§4.9 负载自适应与判决稳定性（判决不随负载变、D0/D1 不参与自适应、切换留痕与滞回；升格淬火流水线与"人签不可代理"）；新增 `schemas/paw-1.0.schema.json` 与 `schemas/promotion-1.0.schema.json`，配套七类语义硬拦截；NTP 增加两个可选字段 `candidate_hints`（含 `rule_space_exhausted`）与 `bundle_hint`。
 
-完整的版本演进与修订纪律见规范第三十四～三十七章；第十一轮 30 轮计划（逐轮级）见 DEBUG 开发版附录 M。
+同时修掉三处门禁自身的真实缺陷：自研校验器写了 `uniqueItems` 却从未实现（虚假契约）；来源标注按裸词匹配，句中出现"引用"二字即整条条款被误豁免；条款之外的**字段定义表**从未被扫描，也未在 MD/HTML 两轨之间比对——`candidate_hints` 因此一度漏检。G8 现已加入字段行比对，负向用例增至 23 条。统一命令：`python tools/check_all.py --self-test`。
+
+完整的版本演进与修订纪律见规范第三十四～三十七章；第十二轮 30 轮计划（逐轮级）见 DEBUG 开发版附录 N。
 
 ## 文件清单
 
@@ -36,9 +38,11 @@ ANE（AI Native Engineering，AI 原生工程）是一套面向 AI Agent 时代�
 | `tools/validate_ntp.py` | 零依赖门禁：六轨载荷校验 + ANS-1 规范化/摘要 |
 | `schemas/iop-1.0.schema.json` | IOP 四类载荷机器契约（名片 / 信封 / 套件 / 演进凭证） |
 | `schemas/banned-terms.json` | 措辞禁令清单（口号 / 产品名 / 项目专名 / 过程痕迹） |
-| `tools/check_dual_format.py` | G8 门禁：MD/HTML 条款级逐字一致性校验 |
+| `tools/check_dual_format.py` | G8 门禁：MD/HTML 条款级一致性 + 字段定义表行级一致性 |
 | `schemas/conversion-1.0.schema.json` | 第 43 章转换台账机器契约（分级 / 五阶段 / 灰度 / 迁移 / 完成判据） |
 | `schemas/experience-1.0.schema.json` | 经验记录机器契约（过程六分类 / 五维判据 / 蒸馏级别 / 复审期限 / 摘要） |
+| `schemas/paw-1.0.schema.json` | 微权重包清单：层限定 / 极标记空间 / 量化与归约序 / 影子等价 / 禁止域 / 降级 |
+| `schemas/promotion-1.0.schema.json` | 升格包契约：独立复现 / 人签范围 / 淬火判据 / 回滚方案 |
 | `schemas/term-whitelist.json` | 术语白名单：规范性条款允许出现的技术标识清单 |
 | `tools/check_term_whitelist.py` | 白名单门禁：阻止未定义技术标识进入规范性条款 |
 | `tools/check_all.py` | 一键门禁：四类门禁统一入口与退出码（CI 单一入口） |

@@ -18,11 +18,13 @@ Three moats: **Cerebellum first** (high-frequency decisions cost zero tokens) ·
 
 ## Current version
 
-**v0.12.0** (2026-11-23) — cerebellar experience admissibility and process memory layer.
+**v0.13.0** (2026-12-03) — the boundaries of weighting.
 
-Fourteenth round: §4.5 cerebellar experience admissibility (five dimensions: decidability / stability / boundary sharpness / observability of staleness / net benefit, with a may-promote and a must-never-promote list); §4.6 distillation ladder L0–L5 (no level skipping, narrower scope per level, failure falls back to L1 rather than L0); §6.5 six kinds of process memory (conclusion / procedure / discriminator / negative / elicitation / gate, each with its own promotion destination and mandatory fields, answering whether Main Brain assistance can become cerebellar experience); §6.6 experience aging, review and retirement (domain-graded horizons, shadow comparison, three review outcomes, zombie-rule red line); new `schemas/experience-1.0.schema.json` with semantic validation (level skipping, unobservable rules, frozen negative knowledge, retired rules left in the Cerebellum); corrected §18.2's "permanently removing LLM calls". Negative fixtures now 13. The previous round (v0.11.0) delivered gate self-proving and CI evidence. Unified command: `python tools/check_all.py --self-test`.
+Fifteenth round: §4.7 restricts the weighted Cerebellum (PAW may rank, never decide; `RANKING_ONLY` only, D0/D1 excluded, bit-exact reproducibility, zero missed candidates, exhaustive fallback switch; L5 forks into tabulation L5a and weighting L5b, table first); §4.8 defines the semantic extreme tag and the two-stage cache (three tag properties, the one-sided-error argument for Bloom filters, collision counts as a miss, three-part cache key with cascade invalidation); §4.9 fixes load adaptation (verdicts never vary with load, D0/D1 excluded from adaptation, every switch recorded, hysteresis required) and the quenching pipeline with non-delegable human endorsement. Two new contracts: `schemas/paw-1.0.schema.json` and `schemas/promotion-1.0.schema.json`, with seven semantic interceptors. NTP gains two optional fields, `candidate_hints` (including `rule_space_exhausted`) and `bundle_hint`.
 
-The full version evolution and revision discipline are specified in Chapters 34–37 of the specification; the eleventh 30-round plan (round-level) is in Appendix M of the DEBUG edition.
+Three genuine gate defects were fixed as well: the in-house validator declared `uniqueItems` but never implemented it (a false contract); source annotations were matched as bare words, so the ordinary word "引用" exempted an entire clause; and field-definition tables outside clauses were never scanned or compared across tracks, which is how `candidate_hints` slipped through. G8 now compares field rows. Negative fixtures: 23. Unified command: `python tools/check_all.py --self-test`.
+
+The full version evolution and revision discipline are specified in Chapters 34–37 of the specification; the twelfth 30-round plan (round-level) is in Appendix N of the DEBUG edition.
 
 ## File manifest
 
@@ -37,6 +39,8 @@ The full version evolution and revision discipline are specified in Chapters 34�
 | `tools/check_dual_format.py` | G8 gate: clause-level MD/HTML verbatim consistency |
 | `schemas/conversion-1.0.schema.json` | Ch.43 conversion ledger contract (tiers / stages / grey release / migration / completion) |
 | `schemas/experience-1.0.schema.json` | Experience record contract (six process kinds / five dimensions / distillation level / review horizon / digest) |
+| `schemas/paw-1.0.schema.json` | Micro-weight bundle manifest: layer limit / tag space / quantisation and reduction order / shadow equivalence / forbidden scopes / fallback |
+| `schemas/promotion-1.0.schema.json` | Promotion bundle: independent reproductions / endorsement scope / quench criteria / rollback plan |
 | `schemas/term-whitelist.json` | Term whitelist: technical identifiers permitted in normative clauses |
 | `tools/check_term_whitelist.py` | Whitelist gate: blocks undefined technical identifiers in normative clauses |
 | `tools/check_all.py` | Unified gate: one entry point and exit code for all four gates (CI entry point) |
