@@ -359,6 +359,39 @@ def promotion_semantics(inst):
     return errors
 
 
+def idempotency_semantics(inst):
+    """Conditional rules for the idempotency key (5.5b).
+
+    The schema keeps request_id / semantic_key / cache_hit / cache_age_ms optional
+    purely so that existing 1.1 payloads stay valid. The normative requirement is
+    not weakened, so the conditions live here: a cache hit must say how old it is,
+    must stay correlated with the question, and must never claim to be verified.
+    """
+    errors = []
+    direction = inst.get("direction")
+    if direction == "uplink":
+        has_req, has_key = "request_id" in inst, "semantic_key" in inst
+        if has_req != has_key:
+            errors.append("$: request_id and semantic_key are a pair — a request id with no "
+                          "semantic key cannot share conclusions, and a semantic key with no "
+                          "request id cannot distinguish a retry from a new question (5.5b)")
+    elif direction == "downlink":
+        if inst.get("cache_hit") is True:
+            if "request_id" not in inst:
+                errors.append("$.request_id: a replayed proposal must echo the request it "
+                              "answers; without the echo the correlation is a guess (5.5b)")
+            if "cache_age_ms" not in inst:
+                errors.append("$.cache_age_ms: a cache hit must state its age — an answer with "
+                              "no age is a stale answer wearing a fresh label (5.5b)")
+            if inst.get("status") != "PENDING_VERIFICATION":
+                errors.append("$.status: a cache hit never waives verification; the replay is "
+                              "still a proposal, not a verdict (5.5b)")
+        elif "cache_age_ms" in inst:
+            errors.append("$.cache_age_ms: cache_age_ms describes a replay; sending it with "
+                          "cache_hit absent or false describes nothing")
+    return errors
+
+
 def classify(inst):
     """Route a JSON object to the right schema: NTP, IOP kind, conversion, experience,
     PAW bundle, or promotion bundle."""
@@ -556,6 +589,8 @@ def main():
                 errors += paw_semantics(inst)
             elif kind == "promotion":
                 errors += promotion_semantics(inst)
+            elif kind == "ntp":
+                errors += idempotency_semantics(inst)
             if errors:
                 failures += 1
                 print(f"[FAIL] {p.name} block#{i} ({kind}/{sub or '-'}):")

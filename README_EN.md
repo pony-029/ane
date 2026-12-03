@@ -18,13 +18,13 @@ Three moats: **Cerebellum first** (high-frequency decisions cost zero tokens) ·
 
 ## Current version
 
-**v0.13.0** (2026-12-03) — the boundaries of weighting.
+**v0.14.0** (2026-12-04) — the state of the human and the gaps in the system.
 
-Fifteenth round: §4.7 restricts the weighted Cerebellum (PAW may rank, never decide; `RANKING_ONLY` only, D0/D1 excluded, bit-exact reproducibility, zero missed candidates, exhaustive fallback switch; L5 forks into tabulation L5a and weighting L5b, table first); §4.8 defines the semantic extreme tag and the two-stage cache (three tag properties, the one-sided-error argument for Bloom filters, collision counts as a miss, three-part cache key with cascade invalidation); §4.9 fixes load adaptation (verdicts never vary with load, D0/D1 excluded from adaptation, every switch recorded, hysteresis required) and the quenching pipeline with non-delegable human endorsement. Two new contracts: `schemas/paw-1.0.schema.json` and `schemas/promotion-1.0.schema.json`, with seven semantic interceptors. NTP gains two optional fields, `candidate_hints` (including `rule_space_exhausted`) and `bundle_hint`.
+Sixteenth round: five new sections answering five external optimisation proposals, of which **two are rejected and three absorbed in changed form**. §9.4 counters approval fatigue (the "dynamic trust threshold" is rejected — an authorization level follows consequence grading, never success rate; the answer is batch approval, revocable windows, and sampling review, measured by four **inverse metrics** that detect the mechanical-clicking state). §21.3c adds baseline fallback for the stacked deadlock where the rule base, the memory store, and the Main Brain are each other's premises; the baseline bundle is issued at build time, signed, read-only, declares its core transaction set and its rejection receipts, and explicitly does not inherit the 80% promise of 4.4. §4.10 resolves cerebellar rule conflicts by classifying them first (ghost / override / domain overlap) and falsifying before adjudicating; a tie demotes both rules to L1 and the verdict must re-enter admission. §4.11 rejects online weight updates in favour of a six-step golden-set expansion flow, with weight changes confined to version boundaries. §5.5b replaces a single idempotency key with a pair: `request_id` claims a request, `semantic_key` claims a question, and a cache hit never waives verification.
 
-Three genuine gate defects were fixed as well: the in-house validator declared `uniqueItems` but never implemented it (a false contract); source annotations were matched as bare words, so the ordinary word "引用" exempted an entire clause; and field-definition tables outside clauses were never scanned or compared across tracks, which is how `candidate_hints` slipped through. G8 now compares field rows. Negative fixtures: 23. Unified command: `python tools/check_all.py --self-test`.
+Supporting work: NTP gains four optional fields — `request_id`, `semantic_key`, `cache_hit`, `cache_age_ms` — plus four conditional semantic interceptors. Negative fixtures: 27. Clause parity across the three track pairs is 270/270, 270/270, 260/260, with field rows at 57/57, 57/57, 44/44. Unified command: `python tools/check_all.py --self-test`.
 
-The full version evolution and revision discipline are specified in Chapters 34–37 of the specification; the twelfth 30-round plan (round-level) is in Appendix N of the DEBUG edition.
+The full version evolution and revision discipline are specified in Chapters 34–37 of the specification; the thirteenth 30-round plan (round-level) is in Appendix O of the DEBUG edition.
 
 ## File manifest
 
@@ -44,6 +44,7 @@ The full version evolution and revision discipline are specified in Chapters 34�
 | `schemas/term-whitelist.json` | Term whitelist: technical identifiers permitted in normative clauses |
 | `tools/check_term_whitelist.py` | Whitelist gate: blocks undefined technical identifiers in normative clauses |
 | `tools/check_all.py` | Unified gate: one entry point and exit code for all four gates (CI entry point) |
+| `tools/sync_sections.py` | Deterministic projector for new sections: hand-written MD block to the HTML of the same track (unique-anchor check, fails loudly on a missing anchor) |
 | `.github/workflows/ane-gates.yml` | GitHub Actions: runs check_all on push/PR |
 | `tests/fixtures.py` | Assetized negative cases: digest tamper, schema violation, semantic breach, undefined token, wording, dual-format, missing track |
 | `tests/run_self_test.py` | Sandbox runner: disposable copies + evidence assertions, zero pollution |

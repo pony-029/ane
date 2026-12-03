@@ -304,6 +304,38 @@ def mutate_promotion_unquenched(sandbox):
     _replace_marked(sandbox, '"promotion_version"', change)
 
 
+def mutate_ntp_cache_hit_no_age(sandbox):
+    """A replayed proposal with no age: a stale answer wearing a fresh label."""
+    def change(obj):
+        obj["cache_hit"] = True
+        obj["request_id"] = "req-00000000"
+    _replace_marked(sandbox, '"direction": "downlink"', change)
+
+
+def mutate_ntp_cache_hit_skips_verification(sandbox):
+    """A cache hit claiming to be a verdict: replay must never waive VERIFYING."""
+    def change(obj):
+        obj["cache_hit"] = True
+        obj["request_id"] = "req-00000000"
+        obj["cache_age_ms"] = 1200
+        obj["status"] = "APPLIED"
+    _replace_marked(sandbox, '"direction": "downlink"', change)
+
+
+def mutate_ntp_orphan_semantic_key(sandbox):
+    """A semantic key with no request id cannot tell a retry from a new question."""
+    def change(obj):
+        obj["semantic_key"] = "sha256:" + "0" * 64
+    _replace_marked(sandbox, '"direction": "uplink"', change)
+
+
+def mutate_ntp_age_without_hit(sandbox):
+    """cache_age_ms describing something that was never replayed."""
+    def change(obj):
+        obj["cache_age_ms"] = 900
+    _replace_marked(sandbox, '"direction": "downlink"', change)
+
+
 # id -> gate command (relative to sandbox/tools), expected rc, must-appear evidence
 GATE_COMMANDS = {
     "payload": ["validate_ntp.py"],
@@ -474,5 +506,33 @@ CASES = [
         "gate": "payload", "expect": 1,
         "evidence": "an unquenched experience may not be promoted",
         "mutate": mutate_promotion_unquenched,
+    },
+    {
+        "id": "ntp_cache_hit_no_age",
+        "description": "缓存命中却不报年龄，等于把旧答案贴上新鲜标签，必须被拒",
+        "gate": "payload", "expect": 1,
+        "evidence": "must state its age",
+        "mutate": mutate_ntp_cache_hit_no_age,
+    },
+    {
+        "id": "ntp_cache_hit_skips_verify",
+        "description": "缓存命中直接标记为已落地，绕过免疫验证，必须被拒",
+        "gate": "payload", "expect": 1,
+        "evidence": "a cache hit never waives verification",
+        "mutate": mutate_ntp_cache_hit_skips_verification,
+    },
+    {
+        "id": "ntp_orphan_semantic_key",
+        "description": "上行只带语义键不带请求标识，无法区分重试与新问题，必须被拒",
+        "gate": "payload", "expect": 1,
+        "evidence": "are a pair",
+        "mutate": mutate_ntp_orphan_semantic_key,
+    },
+    {
+        "id": "ntp_age_without_hit",
+        "description": "未标记命中却报缓存年龄，描述了一个不存在的重放，必须被拒",
+        "gate": "payload", "expect": 1,
+        "evidence": "describes nothing",
+        "mutate": mutate_ntp_age_without_hit,
     },
 ]

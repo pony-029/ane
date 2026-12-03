@@ -66,6 +66,15 @@
         "error_code": { "type": "string", "pattern": "^E-[A-Z]{2,8}-[0-9]{4,6}$" },
         "feature_vector": { "$ref": "#/$defs/featureVector" },
         "context_digest": { "$ref": "#/$defs/sha256Digest" },
+        "request_id": {
+          "type": "string",
+          "pattern": "^req-[0-9a-f]{8,32}$",
+          "description": "One request identity, stable across process restart. Optional at schema level for 1.1 backward compatibility; ANE 5.5b makes it normative and tools/validate_ntp.py enforces the conditional rules."
+        },
+        "semantic_key": {
+          "$ref": "#/$defs/sha256Digest",
+          "description": "Digest over every input that changes the answer (error_code, context_digest, tried_rules, rule-base version, tag-space version). Distinct from request_id: one identifies a request, the other identifies a question."
+        },
         "tried_rules": {
           "type": "array",
           "items": { "$ref": "#/$defs/ruleId" }
@@ -141,6 +150,21 @@
         },
         "budget_spent": { "$ref": "#/$defs/budgetSpent" },
         "status": { "const": "PENDING_VERIFICATION" },
+        "request_id": {
+          "type": "string",
+          "pattern": "^req-[0-9a-f]{8,32}$",
+          "description": "Echo of the uplink request_id. Required whenever cache_hit is true, so the cached verdict stays correlated with the question it answered."
+        },
+        "cache_hit": {
+          "type": "boolean",
+          "description": "True when the proposal is replayed from an earlier answer. A cache hit never waives verification: status stays PENDING_VERIFICATION."
+        },
+        "cache_age_ms": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3600000,
+          "description": "Age of the replayed answer. Required and bounded when cache_hit is true: an unbounded cache is a stale answer wearing a fresh label."
+        },
         "rationale_binding": { "$ref": "#/$defs/rationaleBinding" },
         "bundle_hint": {
           "type": "object",

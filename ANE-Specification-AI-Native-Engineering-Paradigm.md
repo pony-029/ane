@@ -610,6 +610,77 @@ Three details each close a real hole: `target_scope` declares only `D2`, so this
 
 ---
 
+### 4.10 Cerebellar rule conflict resolution: falsify first, narrow second, adjudicate last
+
+> Relates to 4.5 and 4.6. The ladder says how a rule climbs up; it says nothing about two rules that both climbed and contradict each other. This is a normal stage in a maturing rule base, and it is where self-restraint most often collapses — the most common handling is "the newer one overwrites the older one", which is also the worst.
+
+Conflicts fall into three kinds, because their correct handling differs completely:
+
+| Kind | Symptom | Real cause | Correct handling |
+|---|---|---|---|
+| **Ghost conflict** | Two rules reach opposite conclusions but rarely hit the same real sample | Signature extraction is too weak; two different problems were collapsed into one | **Fix the signature**, not the rules |
+| **Override conflict** | Same signature, same context, opposite conclusions | The rule base contradicts itself; one rule must be wrong | Narrow the scope of validity; adjudicate only if narrowing fails |
+| **Domain overlap** | Both rules hit; `scope_of_validity` intersects but signatures differ | The declared scope is too broad | Narrow `scope_of_validity`; both rules can stay |
+
+- **【MUST】** A registered conflict first goes through a ghost test: search real traffic and replay traces under the same signature, and when the intersection of the two sample sets is below the organization threshold, classify it as a ghost conflict and route it to signature repair.
+
+This clause is the hinge of the section, because it explains why most "rules fighting" turns out not to be a problem with the rules: **if two rules share a signature yet describe different facts, what is wrong is not the rules but the feature extraction.** Running a win-loss adjudication on such a conflict uses the verdict to cover a modelling defect, and then freezes that defect into two mutually exclusive hard rules.
+
+**Step two is narrowing, not comparing.**
+
+- **【MUST】** Every override conflict and every domain-overlap conflict is narrowed first: shrink both `scope_of_validity` until they no longer intersect. When narrowing succeeds, both rules stay and the conflict is closed.
+- **【MUST NOT】** Allocate scopes by "which rule fires more often". Hit frequency reflects traffic distribution, not correctness; splitting scopes by frequency lets the high-volume path eat the boundary cases.
+
+Failing to narrow means the two rules genuinely cover the same region with opposite conclusions. That is a strong signal of **internal inconsistency in the rule base**, and the handling must be conservative:
+
+```mermaid
+flowchart TB
+    A[A new experience contradicts an existing rule] --> B{Do same-signature samples intersect}
+    B -->|below threshold| C[Ghost conflict: repair signature extraction]
+    B -->|they do intersect| D{Can scope be narrowed to disjoint}
+    D -->|yes| E[Keep both rules, close the conflict]
+    D -->|no| F[Demote both to L1]
+    F --> G[Shadow comparison over sandbox replay]
+    G --> H{Is the win-rate gap significant}
+    H -->|yes| I[Winner re-enters admission per 4.5]
+    H -->|tie| J[Both demoted plus human adjudication; the verdict must re-enter admission]
+```
+
+- **【MUST NOT】** Run a conflict-adjudication controlled experiment on production traffic. Using real users as a test bed buys a "win rate" at the price of irreversible business loss; adjudication happens in sandbox replay or on offline samples only.
+- **【MUST】** A sandbox comparison reports sample size and confidence interval; an insufficient sample is recorded as undetermined, never as a win.
+- **【MUST】** On a tie, **both rules are demoted to L1** with a replayable trace kept, and a human adjudicates; the verdict must re-enter the five-dimension admission of 4.5 as a new experience and may not be written straight back to the Cerebellum.
+
+The last clause is the one most often skipped: a tie means **the available evidence supports neither side**. Forcing a human to "pick one" then produces a preference, not a validated rule; writing it straight back bypasses 4.5 and installs a hard rule with zero evidence. Human adjudication supplies **direction**, not an exemption from inspection.
+
+### 4.11 Missed recall: repair the golden set, not the weights
+
+> Relates to 4.7. "`false_negatives` must be 0" is a statement about the golden set; a real miss in production means **the golden set is incomplete**, not that "the weights need online learning".
+
+The usual impulse is: catch a miss, drop it into the training set, fine-tune the weights in the background. That path has four concrete consequences:
+
+1. **Bit-level reproducibility dies.** `weights.determinism_evidence` describes the weight artefact of one specific version. Move the weights and the evidence is void while new evidence does not yet exist.
+2. **Catastrophic forgetting.** A single-example update pushes the decision boundary of neighbouring capabilities aside; older cases start failing and, because they never entered the golden set, nobody knows.
+3. **Single-case overfitting.** One sample is not a regularity (the stability dimension of 4.5 requires at least 3 independent reproductions).
+4. **Not auditable.** The bundle becomes a living thing that keeps changing; when something breaks, "which version was running" has no answer.
+
+- **【MUST NOT】** Update micro-weight weights online. Any weight change happens at a **version boundary**, accompanied by fresh `weights.determinism_evidence` and a fresh shadow-equivalence verdict.
+
+The correct flow treats a miss as a **golden-set expansion event**:
+
+| Step | Action | Criterion |
+|---|---|---|
+| 1 Capture | Record input, `top_k`, symbolic-layer verdict, and the rule that was actually right | Produced by the exhaustive fallback switch (4.7), not by luck |
+| 2 Attribute | Three-way classification: true miss / weak signature extraction / wrong rule | Only the first kind enters the training set |
+| 3 Expand | Add the sample to the golden set with the correct rule and the reason | Golden-set changes carry a version and a digest |
+| 4 Retrain | Periodic full retraining, not real time, producing a new bundle | Training set and hyperparameters must be reproducible |
+| 5 Admit | The new bundle re-runs all five boundaries of 4.7 plus shadow equivalence | `false_negatives` must still be 0 |
+| 6 Canary | Old and new bundles run in parallel with sampling per 6.6 | The old bundle stays rollback-ready |
+
+- **【MUST】** The attribution result of step 2 is written to the ledger. Treating weak signature extraction as a true miss and retraining the weights feeds data to a feature-engineering problem — the weights learn more noise while the defect survives.
+- **【MUST】** After the golden set is expanded, a new bundle may not be published while `false_negatives` is non-zero. There is no exception: a ranking layer that misses on known samples misses more in production.
+
+> **Why not learn while running**: in a deterministic system, reproducibility rests on "the same input reaches the same component version". Online learning turns the component version into a function of time, so every investigation runs into "the weights were different then". This is not conservatism; it is the minimum condition for auditability.
+
 ## Chapter 5: Main Brain Specification and the Neurotransmitter Protocol NTP
 
 > Corresponds to the latter half of Axiom 3. The Main Brain does one thing: solve unknown, complex problems that neither the Cerebellum nor memory can resolve.
@@ -858,6 +929,51 @@ When several subsystems or agents raise uplink requests simultaneously, a unifie
 | Cooling window | A configurable window between two uplinks from the same source | Prevents high-frequency distress from masking a missing rule base (5.5 / 12.2) |
 
 > Parameter values are E-layer evidence (observable, adjustable), not hard-coded N-layer clauses; but **a missing parameter may never justify skipping timeout disposition** — absent configuration, use the conservative end of the range.
+
+### 5.5b Idempotency key: split brain is two answers, not one key
+
+> Relates to 5.5 and 4.4. The same-source merge window of 5.5 solves **concurrent duplicate uplinks** — a traffic mechanism. This section solves **one event producing two effects** — a correctness mechanism. Treating the two as one thing is the most expensive misunderstanding on this link.
+
+Split brain in this architecture is not "two brains each saying something different" — the Main Brain is an external service that never promised a single replica. The real shape is **one Cerebellum receiving two different proposals for the same problem, with both of them landing**. The defence point is therefore not "how many brains", but "on what basis the landing side considers two executions the same event".
+
+One key cannot carry this, because two kinds of duplication coexist and require opposite handling:
+
+| Duplication | Symptom | Identifier | Correct handling |
+|---|---|---|---|
+| **One request resent** | Timeout retry, resend after process restart, network jitter | `request_id`: stable, caller-generated, survives restart | Execute once |
+| **Two independent requests asking one thing** | Two subsystems hit one defect at once; one task split across two workers | `semantic_key`: digest over the semantic content of the payload | Share the conclusion, but each still verifies |
+
+- **【MUST】** An uplink payload carries both `request_id` and `semantic_key`; when either is missing, the receiver enables no idempotency and no conclusion sharing, treats the request as stateless, and records it in the ledger.
+
+The composition of `semantic_key` is the hinge of the section, because it decides what counts as the same question. It covers every input that changes the answer:
+
+- **【MUST】** `semantic_key` covers, under `sha256:`: `ntp_version`, `signal_type`, `error_code`, `context_digest`, `tried_rules` in sorted order, the rule-base version, the tag-space version, and `bundle_id` when present.
+- **【MUST NOT】** Use the concatenation of `context_digest` and `error_code` as `semantic_key`. It drops two inputs that genuinely change the answer: `tried_rules`, since what has already been tried decides what the Main Brain will still suggest, and the rule-base version, since after an upgrade the same defect is a new question. The first causes cross-proposal contamination; the second returns stale answers after an upgrade.
+
+**A cache hit does not mean the answer is still valid.**
+
+- **【MUST】** A replayed proposal carries `cache_age_ms` and **still goes through immune verification** (`VERIFYING` in 5.5). The cache decides whether to ask again, not whether to verify again.
+- **【MUST】** Cache validity is bounded by three conditions at once, and any one of them failing means a miss: `bundle_id` changed, `review_after` expired, rule-base version changed.
+- **【MUST NOT】** Fill a timeout with a cached conclusion. A timeout is "unknown"; a cache is "once known". Putting the second into the first passes an old answer off as a new one — exactly the shape 4.4 forbids. A timeout always goes to `DEGRADED`.
+
+**Idempotency on the landing side matters more than on the channel**: duplication on the channel wastes tokens at worst; duplication on the landing side changes production twice.
+
+- **【MUST】** The execution side is idempotent on `proposal_id`, falling back to the combination of `semantic_key` and the verdict digest; a second landing request with the same identifier is rejected and recorded, never replayed.
+- **【MUST】** At most one `PENDING` may exist per `semantic_key` at any moment; a second uplink attaches to the first and waits, and may not start a second inference. The merge window is best-effort; this clause is the hard guarantee.
+
+**Detecting and handling split brain:**
+
+- **【MUST】** When two different `proposal_id` values under one `semantic_key` have both reached `APPLIED`, the case is split brain: neither result may be used as a basis afterwards, the task returns to `DEGRADED`, and it goes to the human queue.
+- **【MUST NOT】** Resolve split brain by letting the later arrival overwrite the earlier one. That is the "newer overwrites older" pattern 4.10 already forbids, reappearing at the channel layer, and it conveniently buries the only question worth investigating: why it was counted twice.
+
+| Field | Type | Direction | Purpose |
+|---|---|---|---|
+| `request_id` | string | uplink / downlink echo | Identifies one request, stable across restart, used for execution idempotency |
+| `semantic_key` | digest | uplink | Identifies one semantic question, used for conclusion sharing and split-brain detection |
+| `cache_hit` | boolean | downlink | Marks the proposal as a replay; a hit never relaxes verification |
+| `cache_age_ms` | integer | downlink | Age of the replay; with the three validity conditions it decides usability |
+
+> These four fields are optional in `schemas/ntp-1.1.schema.json` only to keep existing 1.1 payloads valid; **the normative requirement is not weakened** — the conditional hard rules are enforced by `tools/validate_ntp.py`, which rejects a cache hit without `cache_age_ms`, an expired replay, and any attempt to skip verification.
 
 ### 5.6 Model Carrier Governance
 
@@ -1174,6 +1290,39 @@ sequenceDiagram
 ```
 
 ---
+
+### 9.4 Approval fatigue: treat fatigue as a risk, not success as a licence
+
+> Relates to axiom four, human sovereignty, and to 9.2. At high frequency a human clicking "approve" hundreds of times a day is normal; once it becomes mechanical clicking, the last line of defence against self-deception is gone in all but name. This section handles that real risk — and the handling is precisely **not** to automate the approval away.
+
+Start by dismantling a popular but wrong inference: **"this D2 operation succeeded 100 times out of 100, so it can be temporarily downgraded to after-the-fact audit"**. That inference conflates two quantities:
+
+- **D2 is defined by the shape of the consequence**: irreversible, wide blast radius, cross-system spillover. It does not come from a historical success rate.
+- **A historical success rate only says nothing has gone wrong yet**, while approval exists for the one rare time. Failure number 101 is not lighter because the first 100 succeeded.
+
+Trading consecutive successes for an authorization level is **treating authorization as a credit score**. A credit score necessarily fails in front of long-tail risk: failure is a sparse event, and the larger the sample the more it looks like "never failed".
+
+- **【MUST NOT】** Lower the authorization level of D0/D1/D2 on the sole ground that N consecutive operations succeeded with no silent failure. The level is decided by consequence grading, not by success rate.
+- **【MUST NOT】** Replace the explicit approval of any D2 with auto-approval plus a trace. A trace is after-the-fact proof, not prior permission; swapping the two cancels the whole table in 9.2.
+
+What actually relieves fatigue is **lowering the cost of one confirmation**, not reducing the number of confirmations. Three usable levers:
+
+| Lever | Practice | Boundary condition |
+|---|---|---|
+| **Batch approval** | One human review covers N changes with the same signature, the same parameter family, and the same rollback path | Signatures must be identical; never merge across signatures; one failure inside the batch freezes the whole batch |
+| **Revocable window** | After approval, keep a T-minute one-click rollback window during which the decision is not final | Reversible changes only; irreversible changes may not open a window |
+| **Sampling review** | After the fact, audit a proportion of already-executed low-risk changes | A floor on the sampling ratio; a suspicious sample triggers rollback and escalation to strong authorization |
+
+All three share one property: **a human can still stop it**. Auto-approval removes exactly that.
+
+**Fatigue itself must be measured, because it is the most dangerous state signal.**
+
+- **【MUST】** The authorization path continuously records four metrics: decision time per approval, consecutive-consent rate, review rejection rate, and approvals per person per day.
+- **【MUST】** When the consecutive-consent rate approaches 100% and the median decision time falls below the organization floor, the state is **mechanical clicking**; the system must actively insert friction — require one sentence of rationale, randomly route to a second reviewer, or enforce a cooldown — and **must not** raise the automation ratio in response.
+
+These four are **inverse metrics**: for ordinary metrics higher is better, for these higher is more dangerous. Mixed into the ordinary KPI table of 12.1 they would be read backwards, so they are defined separately.
+
+> **Why no exception for a dynamic trust threshold**: any mechanism that loosens authorization upon good behaviour reinforces itself under pressure. The team lowers the threshold to click less, a lower threshold passes more, and passing more proves the threshold is reasonable. That is a loop with no external brake. ANE welds the brake shut: **the authorization level follows consequence, and follows the human, never statistics.**
 
 ## Chapter 10: Evolution Theory: The Unified Development-Maintenance Flywheel
 
@@ -1819,6 +1968,53 @@ flowchart TB
 | **Memory store contaminated** (poisoning / broken lineage / retrieval anomalies) | abnormal hit rate, source verification failure, failed promotion audit | Freeze all **experience-promotion** writes, degrade to "memoryless state", use local hard rules only | Read-only availability; already-promoted rules must be re-traced to source, suspicious ones demoted |
 
 > Neither extreme state permits "escalating while sick" — when the Main Brain is unreachable, repeated uplinks only drag latency into an avalanche; when memory is contaminated, still reading it only spreads the contamination into the judgment layer.
+
+### 21.3c Baseline fallback: a fourth layer that depends on none of the first three
+
+> Relates to 4.4, 6.4, and 21.3b. 21.3b covers single-point failure. The real deadlock comes from **all three stacking**: the rule base has not grown yet (cold start in 6.4), the Main Brain is out of reach (offline or quota exhausted), and the memory store is empty or frozen. Every fallback path then hands responsibility to another path, and that other path is missing too.
+
+The shape of the deadlock is worth drawing, because it is a design defect rather than bad luck:
+
+| Layer | Falls back to | Why that is also unavailable in the stacked state |
+|---|---|---|
+| Rule base | Memory retrieval augmentation | The memory store is empty during cold start; nothing to retrieve |
+| Memory store | Hard rules in the rule base | The rule base is below minimum viable size during cold start |
+| Main Brain | Degrade to L2, pure Cerebellum | Pure Cerebellum needs the rule base, which is the first row |
+
+The three are each other's premises and the cycle has no exit. The gap is not that one layer is too weak but that **no layer was designed to not depend on the others**. The baseline bundle is that fourth layer:
+
+- **【MUST】** The baseline bundle ships with the artefact **before first boot**, independent of the runtime rule base and the memory store: read-only, signed, carrying its own digest and self-test cases. It may not be derived at runtime and may not be written by the promotion pipeline.
+
+Why it is fixed at build time rather than computed at runtime has one reason: **computing the baseline at runtime means making the decision that most needs judgment at the moment with the least capacity to judge.** With offline, empty store, and cold start all true, the system's understanding of what counts as core business is precisely at its least trustworthy.
+
+A baseline bundle declares three things, and missing any one disqualifies it:
+
+| Declaration | Content | Criterion |
+|---|---|---|
+| **Core transaction set** | An explicit enumeration of transactions that must complete, each with an input contract and an expected artefact | Fallback drill: block the network and the memory store, run the set, require 100% pass |
+| **Rejection surface** | An explicit enumeration of request classes that are always rejected | No request outside the set may be silently admitted during the drill |
+| **Receipt channel** | Every rejection produces a receipt: digest, time, input fingerprint, reason | Receipt count equals rejection count; a mismatch is contamination |
+
+- **【MUST】** In the fallback state every rejection produces a receipt and enters the human queue; discarding it, demoting it to a plain log line, or admitting it by guesswork is forbidden. Preferring to reject the unknown is only honest when **the rejection is accountable**; otherwise it is silent data loss under a different name.
+
+Entry requires three conditions at once:
+
+- **【MUST】** The baseline fallback state is entered only when the rule base is below minimum viable size **and** the Main Brain is unreachable **and** the memory store is empty or frozen; with only one or two of them true, the single-point degradation of 21.3b applies and the system may not jump straight to the baseline state.
+
+The purpose of this criterion is **to keep the fallback state from becoming the normal state**: if entry is "any one condition unmet", teams get used to it and it becomes the real production state, although it is only a contingency.
+
+The relationship with 4.4 must be stated, or the two clauses undercut each other:
+
+- **【MUST】** The availability promise of 4.4 — 80% or more of routine transactions — **does not apply** in the fallback state; it is replaced by "100% of the declared core set is served and 0% outside it". This is not a lower standard but a fuzzy ratio swapped for a decidable set proposition.
+
+> **Why this is not a lower standard**: an 80% availability figure can be reached by doing half of every request, which is the most dangerous failure shape — the user believes it succeeded while nothing was recorded. The fallback state wants either full service or an explicit refusal; it would rather report 30% availability than accept an 80% plausibility.
+
+Exit and prohibitions:
+
+- **【MUST】** Leaving the fallback state requires all three entry conditions cleared, every receipt from the fallback period processed, and human confirmation. A recovered network does not exit it automatically: jitter at the moment of recovery would push the system back in repeatedly.
+- **【MUST NOT】** Perform self-healing writes, experience promotion, memory writes, or schema migration during the fallback state. It is a serviceable state, not an evolvable one; anything learned there has not walked the normal verification path, and writing it is contamination.
+
+Four metrics are accounted separately for the fallback state: time in fallback, rejection rate, **escape count** for requests outside the set that were admitted, which must be 0, and incident count during fallback. They are not merged into the ordinary KPIs of 12.1 because they are defined only in the fallback state.
 
 ### 21.4 Circuit breaker drills
 
