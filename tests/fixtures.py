@@ -223,20 +223,32 @@ def mutate_retired_still_cerebellar(sandbox):
     _replace_experience(sandbox, change)
 
 
-def _replace_marked(sandbox, marker, mutate, name=ZH_DEBUG_MD):
+def _replace_marked(sandbox, marker, mutate, name=None):
     """Locate the JSON block carrying `marker` and apply a mutation in place.
 
-    PAW and promotion bundles live in the DEBUG track only (they are design
-    records, not release content), so these cases target that file explicitly.
+    PAW and promotion bundles appear in every track that carries the body text,
+    so the search must not assume the DEBUG track exists: it is gitignored, and
+    a CI clone contains only the formal tracks. Pinning these cases to the DEBUG
+    file made the suite pass locally and fail in CI — the exact failure mode the
+    self-test is supposed to prevent, so the lookup walks candidate tracks.
     """
-    path = sandbox / name
-    text = path.read_text(encoding="utf-8")
-    raw = next(b for b in JSON_BLOCK.findall(text) if marker in b)
-    obj = json.loads(raw)
-    mutate(obj)
-    replacement = json.dumps(obj, ensure_ascii=False, indent=2)
-    assert text.count(raw) == 1, f"{marker} block is not unique in sandbox"
-    path.write_text(text.replace(raw, replacement, 1), encoding="utf-8")
+    candidates = [name] if name else [ZH_DEBUG_MD, ZH_FORMAL_MD, ZH_DEBUG_HTML]
+    for candidate in candidates:
+        path = sandbox / candidate
+        if not path.exists():
+            continue
+        text = path.read_text(encoding="utf-8")
+        hits = [b for b in JSON_BLOCK.findall(text) if marker in b]
+        if not hits:
+            continue
+        raw = hits[0]
+        obj = json.loads(raw)
+        mutate(obj)
+        replacement = json.dumps(obj, ensure_ascii=False, indent=2)
+        assert text.count(raw) == 1, f"{marker} block is not unique in {candidate}"
+        path.write_text(text.replace(raw, replacement, 1), encoding="utf-8")
+        return candidate
+    raise AssertionError(f"no track in the sandbox carries a {marker} block")
 
 
 def mutate_paw_decision_layer(sandbox):
