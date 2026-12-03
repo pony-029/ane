@@ -18,13 +18,20 @@ Three moats: **Cerebellum first** (high-frequency decisions cost zero tokens) ·
 
 ## Current version
 
-**v0.14.0** (2026-12-04) — the state of the human and the gaps in the system.
+**v0.15.0** (2026-12-04) — turning last round's sentences into sentences that can be obeyed.
 
-Sixteenth round: five new sections answering five external optimisation proposals, of which **two are rejected and three absorbed in changed form**. §9.4 counters approval fatigue (the "dynamic trust threshold" is rejected — an authorization level follows consequence grading, never success rate; the answer is batch approval, revocable windows, and sampling review, measured by four **inverse metrics** that detect the mechanical-clicking state). §21.3c adds baseline fallback for the stacked deadlock where the rule base, the memory store, and the Main Brain are each other's premises; the baseline bundle is issued at build time, signed, read-only, declares its core transaction set and its rejection receipts, and explicitly does not inherit the 80% promise of 4.4. §4.10 resolves cerebellar rule conflicts by classifying them first (ghost / override / domain overlap) and falsifying before adjudicating; a tie demotes both rules to L1 and the verdict must re-enter admission. §4.11 rejects online weight updates in favour of a six-step golden-set expansion flow, with weight changes confined to version boundaries. §5.5b replaces a single idempotency key with a pair: `request_id` claims a request, `semantic_key` claims a question, and a cache hit never waives verification.
+The seventeenth round takes no external proposals. It closes six places where the previous round promised something it had not made possible:
 
-Supporting work: NTP gains four optional fields — `request_id`, `semantic_key`, `cache_hit`, `cache_age_ms` — plus four conditional semantic interceptors. Negative fixtures: 27. Clause parity across the three track pairs is 270/270, 270/270, 260/260, with field rows at 57/57, 57/57, 44/44. Unified command: `python tools/check_all.py --self-test`.
+- **§4.10.1 Substitute evidence for adjudicated experience.** §4.10 requires a tie-breaking verdict to "re-enter 4.5", and 4.5 requires `stability_reps` ≥ 3 — an adjudication happens once and can never produce three independent reproductions. Two clauses that cite each other and cannot both be satisfied. The substitute is full coverage of the disputed corpus with zero regressions, carried by two new fields (`evidence_path`, `adjudication`), and **a ghost conflict may never use that path**: it is a signature-extraction defect, not a rule conflict.
+- **§9.2b Assigning the D grade: three questions.** The whole document acts on the D grade and never said what makes something D2. Three questions — rollback within seconds, blast radius statable as a number, trust boundary not crossed — set the grade by the count of "no" answers (0→D3, 1→D2, 2→D1, 3→D0). **An unanswerable question counts as "no".**
+- **§9.5 Reverse metrics: slow the system down, never score the people.** §9.4 required four inverse metrics and never said who may read them. They now serve system deceleration only, are forbidden in performance review, are emitted only in aggregate with a floor of 5, have a retention bound, and the person concerned may inspect their own raw records.
+- **§21.3c gains a machine contract.** `schemas/baseline-1.0.schema.json` plus five semantic interceptors (empty core set / refusal without receipt channel / writable / undrilled / drill not covering every core transaction). A missing `drill.passed_at` is treated as having no baseline at all.
+- **§5.5b requires the registry to be persisted.** In-memory only turns the first retry after a restart into a second inference, and every conclusion in that section rests on one question being inferred once.
+- **G8 gains a structure ratchet.** Clause comparison cannot see a section made only of prose and a diagram. Measured: 206 `###` sections in the Markdown, with 30 / 31 / 37 absent from the three HTML tracks (§21.4 had been missing from all three and nobody noticed). The gate now compares section headings and registers existing gaps in `schemas/structure-baseline.json`: **a new gap fails, and a fixed gap that stays registered also fails** — the register may only shrink. §21.4 is restored in all three tracks.
 
-The full version evolution and revision discipline are specified in Chapters 34–37 of the specification; the thirteenth 30-round plan (round-level) is in Appendix O of the DEBUG edition.
+Supporting work: `promotion-1.0` gains `evidence_path` and `adjudication` while `reproductions.minItems` drops from 3 to 1 (the conditional moves into the semantic layer). Negative fixtures: 35. Clause parity is 285/285, 285/285, 275/275 with field rows at 57/57, 57/57, 44/44, and zero undefined tokens across six tracks. Unified command: `python tools/check_all.py --self-test`.
+
+The full version evolution and revision discipline are specified in Chapters 34–37 of the specification; the fourteenth 30-round plan (round-level) is in Appendix P of the DEBUG edition.
 
 ## File manifest
 
@@ -35,8 +42,10 @@ The full version evolution and revision discipline are specified in Chapters 34�
 | `ANE-Specification-AI-Native-Engineering-Paradigm.md` | English authoritative translation (Markdown) |
 | `ANE-Specification-AI-Native-Engineering-Paradigm.html` | English authoritative translation (HTML) |
 | `schemas/iop-1.0.schema.json` | IOP four-payload machine contract (card / envelope / suite / attestation) |
+| `schemas/baseline-1.0.schema.json` | Baseline bundle contract: core set / refusal surface / receipt channel / signature / drill |
+| `schemas/structure-baseline.json` | Structural-debt register: registered section gaps, may only shrink |
 | `schemas/banned-terms.json` | Banned-term manifest (slogans / product names / project names / process traces) |
-| `tools/check_dual_format.py` | G8 gate: clause-level MD/HTML verbatim consistency |
+| `tools/check_dual_format.py` | G8 gate: clause-level, field-row and section-structure parity |
 | `schemas/conversion-1.0.schema.json` | Ch.43 conversion ledger contract (tiers / stages / grey release / migration / completion) |
 | `schemas/experience-1.0.schema.json` | Experience record contract (six process kinds / five dimensions / distillation level / review horizon / digest) |
 | `schemas/paw-1.0.schema.json` | Micro-weight bundle manifest: layer limit / tag space / quantisation and reduction order / shadow equivalence / forbidden scopes / fallback |

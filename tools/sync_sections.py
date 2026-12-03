@@ -29,36 +29,47 @@ ZH_FORMAL_HTML = BASE / "ANE规范-AI原生软件生命体工程范式.html"
 EN_MD = BASE / "ANE-Specification-AI-Native-Engineering-Paradigm.md"
 EN_HTML = BASE / "ANE-Specification-AI-Native-Engineering-Paradigm.html"
 
-# section heading prefix -> anchor the block is inserted *before*
-LAYOUT = {
+# Per track: markdown source, HTML target, and an ordered list of operations.
+#   ("insert",  [prefix...], anchor)  -- place the regenerated block before anchor
+#   ("replace", [prefix...], anchor)  -- regenerate the block in place, up to anchor
+# "replace" exists because a section that was generated once must stay generated:
+# hand-editing a generated block is how the two tracks drift apart again.
+ZH_93_ANCHOR = "  <h3>双层确认交互与协同时序</h3>"
+PLAN = {
     "zh": {
         "md": ZH_MD,
         "html": ZH_DEBUG_HTML,
-        "anchors": [
-            ("4.10 ", "<!-- ================= CH5 ================= -->"),
-            ("5.5b ", "  <h3>5.6 模型载体治理"),
-            ("9.4 ", "<!-- ================= CH10 ================= -->"),
-            ("21.3c ", "  <h3>21.5 事件响应与无责复盘"),
+        "ops": [
+            ("replace", ["9.2b "], ZH_93_ANCHOR),
+            ("replace", ["9.5 "], "<!-- ================= CH10 ================= -->"),
+            ("replace", ["4.10 ", "4.11 "], "<!-- ================= CH5 ================= -->"),
+            ("replace", ["5.5b "], "  <h3>5.6 模型载体治理（Model Carrier Governance）</h3>"),
+            ("insert", ["21.4 "], "  <h3>21.5 事件响应与无责复盘"),
+            ("replace", ["21.3c "], "  <h3>21.4 熔断演练</h3>"),
         ],
     },
     "zh-formal": {
         "md": ZH_FORMAL_MD,
         "html": ZH_FORMAL_HTML,
-        "anchors": [
-            ("4.10 ", "<!-- ================= CH5 ================= -->"),
-            ("5.5b ", "  <h3>5.6 模型载体治理"),
-            ("9.4 ", "<!-- ================= CH10 ================= -->"),
-            ("21.3c ", "  <h3>21.5 事件响应与无责复盘"),
+        "ops": [
+            ("replace", ["9.2b "], ZH_93_ANCHOR),
+            ("replace", ["9.5 "], "<!-- ================= CH10 ================= -->"),
+            ("replace", ["4.10 ", "4.11 "], "<!-- ================= CH5 ================= -->"),
+            ("replace", ["5.5b "], "  <h3>5.6 模型载体治理（Model Carrier Governance）</h3>"),
+            ("insert", ["21.4 "], "  <h3>21.5 事件响应与无责复盘"),
+            ("replace", ["21.3c "], "  <h3>21.4 熔断演练</h3>"),
         ],
     },
     "en": {
         "md": EN_MD,
         "html": EN_HTML,
-        "anchors": [
-            ("4.10 ", "<!-- ================= CH5 ================= -->"),
-            ("5.5b ", "  <h3>5.6 Model Carrier Governance"),
-            ("9.4 ", "<!-- ================= CH10 ================= -->"),
-            ("21.3c ", "  <h3>21.5 Incident Response"),
+        "ops": [
+            ("replace", ["9.2b "], "  <h3>9.4 Approval fatigue"),
+            ("replace", ["9.5 "], "<!-- ================= CH10 ================= -->"),
+            ("replace", ["4.10 ", "4.11 "], "<!-- ================= CH5 ================= -->"),
+            ("replace", ["5.5b "], "  <h3>5.6 Model Carrier Governance</h3>"),
+            ("insert", ["21.4 "], "  <h3>21.5 Incident Response and Blameless Postmortem</h3>"),
+            ("replace", ["21.3c "], "  <h3>21.4 Circuit breaker drills</h3>"),
         ],
     },
 }
@@ -130,6 +141,18 @@ def convert(lines, indent="  "):
         if m:
             flush_para()
             out.append(indent + "<h3>" + inline(m.group(1)) + "</h3>")
+            i += 1
+            continue
+
+        # A level-4 heading is a sub-part of the section above it (4.10.1). It
+        # used to fall through to the paragraph branch and ship as a literal
+        # "#### 4.10.1 ..." line — a silent guess, which this converter claims
+        # not to make. Unsupported levels below are rejected outright.
+        m = re.match(r"^(#{4,6})\s+(.*)$", line)
+        if m:
+            flush_para()
+            level = len(m.group(1))
+            out.append(indent + f"<h{level}>" + inline(m.group(2)) + f"</h{level}>")
             i += 1
             continue
 
@@ -223,43 +246,58 @@ def convert(lines, indent="  "):
     return out
 
 
+def build_blocks(md_text, prefixes):
+    """Return (title, html lines) for each prefix, in the given order."""
+    out = []
+    for prefix in prefixes:
+        lines = extract_section(md_text, prefix)
+        out.append((inline(lines[0][4:]), convert(lines)))
+    return out
+
+
 def sync(lang, dry_run):
-    cfg = LAYOUT[lang]
+    cfg = PLAN[lang]
     md_text = cfg["md"].read_text(encoding="utf-8")
     html_path = cfg["html"]
     html_text = html_path.read_text(encoding="utf-8")
-
-    blocks = {}
-    for prefix, _anchor in cfg["anchors"]:
-        section = extract_section(md_text, prefix)
-        blocks[prefix] = (inline(section[0][4:]), convert(section))
-
-    # 4.11 follows 4.10 in the source and shares its anchor.
-    if "4.10 " in blocks:
-        try:
-            section = extract_section(md_text, "4.11 ")
-            blocks["4.11 "] = (inline(section[0][4:]), convert(section))
-        except SystemExit:
-            pass
-
     changed = 0
-    for prefix, anchor in cfg["anchors"]:
-        title, body = blocks[prefix]
-        if prefix == "4.10 " and "4.11 " in blocks:
-            body = body + [""] + blocks["4.11 "][1]
-        block = "\n".join(body) + "\n"
+
+    for mode, prefixes, anchor in cfg["ops"]:
+        blocks = build_blocks(md_text, prefixes)
+        title = blocks[0][0]
+        body = []
+        for k, (_title, lines) in enumerate(blocks):
+            if k:
+                body.append("")
+            body.extend(lines)
         head = "  <h3>" + title + "</h3>"
+        label = "+".join(p.strip() for p in prefixes)
+
+        if mode == "replace" and head in html_text:
+            if html_text.count(head) != 1:
+                raise SystemExit(f"[FAIL] {html_path.name}: heading {title!r} is not unique")
+            start = html_text.index(head)
+            end = html_text.find(anchor, start)
+            if end < 0:
+                raise SystemExit(
+                    f"[FAIL] {html_path.name}: end anchor for {label} not found after its "
+                    f"heading -> {anchor!r}")
+            html_text = html_text[:start] + "\n".join(body) + "\n\n" + html_text[end:]
+            changed += 1
+            print(f"[OK] {html_path.name}: replaced {label}")
+            continue
+
         if head in html_text:
-            print(f"[SKIP] {html_path.name}: section {prefix.strip()} already present")
+            print(f"[SKIP] {html_path.name}: section {label} already present")
             continue
         count = html_text.count(anchor)
         if count != 1:
             raise SystemExit(
-                f"[FAIL] {html_path.name}: anchor for {prefix.strip()} occurs "
+                f"[FAIL] {html_path.name}: anchor for {label} occurs "
                 f"{count} times, expected exactly 1 -> {anchor!r}")
-        html_text = html_text.replace(anchor, block + "\n" + anchor, 1)
+        html_text = html_text.replace(anchor, "\n".join(body) + "\n\n" + anchor, 1)
         changed += 1
-        print(f"[OK] {html_path.name}: inserted {prefix.strip()}")
+        print(f"[OK] {html_path.name}: inserted {label}")
 
     if changed and not dry_run:
         html_path.write_text(html_text, encoding="utf-8")
@@ -270,7 +308,7 @@ def sync(lang, dry_run):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--lang", action="append", choices=sorted(LAYOUT),
+    ap.add_argument("--lang", action="append", choices=sorted(PLAN),
                     help="track to sync (repeatable); default: all")
     ap.add_argument("--dry-run", action="store_true")
     args = ap.parse_args()

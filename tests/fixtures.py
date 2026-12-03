@@ -20,6 +20,7 @@ from validate_ntp import canonicalize  # noqa: E402  (reuse the real ANS-1 imple
 ZH_FORMAL_MD = "ANE规范-AI原生软件生命体工程范式.md"
 ZH_DEBUG_MD = "ANE规范-AI原生软件生命体工程范式-DEBUG开发版.md"
 ZH_DEBUG_HTML = "ANE规范-AI原生软件生命体工程范式-DEBUG开发版.html"
+ZH_FORMAL_HTML = "ANE规范-AI原生软件生命体工程范式.html"
 
 JSON_BLOCK = re.compile(r"```json\s*(\{.*?\})\s*```", re.S)
 
@@ -336,6 +337,81 @@ def mutate_ntp_age_without_hit(sandbox):
     _replace_marked(sandbox, '"direction": "downlink"', change)
 
 
+def mutate_promotion_ghost_adjudicated(sandbox):
+    """An adjudicated ghost conflict: the substitute path used to cover a modelling defect."""
+    def change(obj):
+        obj["adjudication"]["conflict_type"] = "GHOST"
+    _replace_marked(sandbox, '"evidence_path"', change)
+
+
+def mutate_promotion_adjudication_regression(sandbox):
+    """An adjudication that still regresses on its own conflict corpus has settled nothing."""
+    def change(obj):
+        obj["adjudication"]["regression_count"] = 2
+    _replace_marked(sandbox, '"evidence_path"', change)
+
+
+def mutate_promotion_adjudication_undeclared(sandbox):
+    """Adjudication evidence attached to a REPRODUCTION bundle: the path decides the gate."""
+    def change(obj):
+        obj["adjudication"] = {
+            "conflict_type": "COVERAGE",
+            "conflict_corpus_ref": "corpus://conflict/undeclared",
+            "corpus_size": 12,
+            "regression_count": 0,
+        }
+    _replace_marked(sandbox, '"promotion_version"', change)
+
+
+def mutate_baseline_no_receipt(sandbox):
+    """A refusal surface with no receipt channel: refusal becomes silent data loss."""
+    def change(obj):
+        obj.pop("receipt_channel", None)
+    _replace_marked(sandbox, '"baseline_version"', change)
+
+
+def mutate_baseline_undrilled(sandbox):
+    """A baseline that was never drilled with the other three layers removed."""
+    def change(obj):
+        obj["drill"].pop("passed_at", None)
+    _replace_marked(sandbox, '"baseline_version"', change)
+
+
+def mutate_structure_gap(sandbox):
+    """A section added to Markdown only; it carries no normative marker, so G8 cannot see it."""
+    path = sandbox / ZH_FORMAL_MD
+    text = path.read_text(encoding="utf-8")
+    marker = "## 附录 A"
+    assert marker in text, "body/appendix boundary missing in sandbox"
+    section = ("### 99.9 SelfTestStructureGap2026 小节\n\n"
+               "本小节只用于负向用例，不含规范性标记，条款比对看不见它。\n\n")
+    path.write_text(text.replace(marker, section + marker, 1), encoding="utf-8")
+
+
+def mutate_structure_stale(sandbox):
+    """A registered absence that has been fixed: the register must shrink, not rot."""
+    path = sandbox / ZH_FORMAL_HTML
+    text = path.read_text(encoding="utf-8")
+    marker = "APPENDIX A"
+    assert marker in text, "appendix boundary missing in sandbox"
+    registry = json.loads((sandbox / "schemas" / "structure-baseline.json")
+                          .read_text(encoding="utf-8"))
+    registered = registry["pairs"][ZH_FORMAL_MD]
+    title = sorted(registered)[0]
+    j = text.rfind("<", 0, text.find(marker))
+    path.write_text(text[:j] + "<h3>" + title + "</h3>\n" + text[j:], encoding="utf-8")
+
+
+def mutate_markup_leak(sandbox):
+    """Raw Markdown syntax shipped into the HTML because a construct was unsupported."""
+    path = sandbox / ZH_FORMAL_HTML
+    text = path.read_text(encoding="utf-8")
+    marker = '<h2 class="sec">'
+    k = text.index(marker)
+    path.write_text(text[:k] + "<p>#### 4.10.2 SelfTestMarkupLeak2026</p>\n" + text[k:],
+                    encoding="utf-8")
+
+
 # id -> gate command (relative to sandbox/tools), expected rc, must-appear evidence
 GATE_COMMANDS = {
     "payload": ["validate_ntp.py"],
@@ -534,5 +610,61 @@ CASES = [
         "gate": "payload", "expect": 1,
         "evidence": "describes nothing",
         "mutate": mutate_ntp_age_without_hit,
+    },
+    {
+        "id": "promotion_ghost_adjudicated",
+        "description": "幽灵冲突被送上裁决台，替代证据路径被用来覆盖建模缺陷，必须被拒",
+        "gate": "payload", "expect": 1,
+        "evidence": "a ghost conflict may not be adjudicated",
+        "mutate": mutate_promotion_ghost_adjudicated,
+    },
+    {
+        "id": "promotion_adjudication_regression",
+        "description": "裁决后在分歧语料上仍有回归，冲突只是被搬走而非被解决，必须被拒",
+        "gate": "payload", "expect": 1,
+        "evidence": "has not settled the conflict",
+        "mutate": mutate_promotion_adjudication_regression,
+    },
+    {
+        "id": "promotion_adjudication_undeclared",
+        "description": "复现路径的升格包附带裁决记录却未声明证据路径，路径决定适用哪道闸，必须被拒",
+        "gate": "payload", "expect": 1,
+        "evidence": "without evidence_path",
+        "mutate": mutate_promotion_adjudication_undeclared,
+    },
+    {
+        "id": "baseline_no_receipt",
+        "description": "声明了拒收面却没有回执通道，拒收退化为静默丢数据，必须被拒",
+        "gate": "payload", "expect": 1,
+        "evidence": "no receipt channel is silent data loss",
+        "mutate": mutate_baseline_no_receipt,
+    },
+    {
+        "id": "baseline_undrilled",
+        "description": "基线包从未演练，等同于没有基线包，必须被拒",
+        "gate": "payload", "expect": 1,
+        "evidence": "an undrilled baseline is a hypothesis",
+        "mutate": mutate_baseline_undrilled,
+    },
+    {
+        "id": "structure_stale",
+        "description": "已登记的缺口被修好后未从台账移除，棘轮必须只许变短，不许腐烂",
+        "gate": "dualformat", "expect": 1,
+        "evidence": "[SECTION-STALE]",
+        "mutate": mutate_structure_stale,
+    },
+    {
+        "id": "markup_leak",
+        "description": "转换器遇到未支持的 Markdown 构造时曾静默降级为段落，原始 #### 直接进 HTML",
+        "gate": "dualformat", "expect": 1,
+        "evidence": "[MARKUP-LEAK]",
+        "mutate": mutate_markup_leak,
+    },
+    {
+        "id": "structure_gap",
+        "description": "MD 新增无规范性标记的小节而 HTML 未同步，条款比对看不见，结构棘轮必须报缺口",
+        "gate": "dualformat", "expect": 1,
+        "evidence": "[SECTION-GAP] 99.9 SelfTestStructureGap2026",
+        "mutate": mutate_structure_gap,
     },
 ]

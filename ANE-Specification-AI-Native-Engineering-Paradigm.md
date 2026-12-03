@@ -360,7 +360,7 @@ An experience may grow into a Cerebellum rule only if it passes all five dimensi
 | Dimension | Criterion | Pass line | Consequence of failing |
 |---|---|---|---|
 | **Decidability** | Input features can be computed locally without ambiguity, and feature extraction itself does not call the Main Brain | `decidable` is true | Every hit still needs the brain; promotion buys nothing |
-| **Stability** | Independent reproductions under the same signature agree on the conclusion | `stability_reps` ≥ 3 | An accident is taken for a law; the rule misjudges the moment it ships |
+| **Stability** | Independent reproductions under the same signature agree on the conclusion | `stability_reps` ≥ 3 (adjudicated experience: 4.10.1) | An accident is taken for a law; the rule misjudges the moment it ships |
 | **Boundary sharpness** | Labelled positive and negative cases exist, and a boundary expression can be written | `boundary_cases` positive ≥ 3, negative ≥ 2 | Near-miss situations cannot be separated; the rule degrades into approximate substitution |
 | **Observability of staleness** | An automatically executable staleness probe must be designated | `staleness_probe` is not none | Rot goes unnoticed and the rule becomes a zombie instinct |
 | **Net benefit** | Hit frequency × per-call brain cost ÷ rule maintenance cost | `net_benefit` ≥ 1 | The rule costs more than it saves |
@@ -651,6 +651,50 @@ flowchart TB
 - **【MUST】** On a tie, **both rules are demoted to L1** with a replayable trace kept, and a human adjudicates; the verdict must re-enter the five-dimension admission of 4.5 as a new experience and may not be written straight back to the Cerebellum.
 
 The last clause is the one most often skipped: a tie means **the available evidence supports neither side**. Forcing a human to "pick one" then produces a preference, not a validated rule; writing it straight back bypasses 4.5 and installs a hard rule with zero evidence. Human adjudication supplies **direction**, not an exemption from inspection.
+
+#### 4.10.1 Substitute evidence for adjudicated experience
+
+> Corresponds to the stability dimension of 4.5. The previous paragraph requires the verdict to re-enter 4.5, and 4.5 requires `stability_reps` ≥ 3: an adjudication happens once and can never produce three independent reproductions. The two clauses cite each other and cannot both be satisfied — a real contradiction left open in v0.14.0. Without a substitute path, the previous paragraph is a sentence that cannot be obeyed.
+
+- **【MUST】** Adjudicated experience may substitute `stability_reps` ≥ 3 with full coverage of the disputed corpus: over the `conflict_corpus` of that conflict (the union of both sides' `boundary_cases`), the adjudicated rule's regression count must be 0 and the adjudication trace must be replayable. No other substitution is admissible.
+
+The two kinds of evidence do not prove the same thing, which is why the substitution holds: three reproductions show that an experience was observed repeatedly, while full corpus coverage shows that it does not err where it is supposed to apply. Adjudicated experience never grew out of repeated observation; it grew out of one explicit boundary decision, and demanding three more observations asks it to become a different kind of experience.
+
+- **【MUST NOT】** Use the adjudication path to promote a ghost conflict. A ghost conflict is fixed by repairing the signature (see the opening of this section); sending it to adjudication uses a rule to cover a modelling defect.
+- **【MUST】** A promotion bundle on the substitute path declares `evidence_path` = `ADJUDICATION_TRACE` and carries an `adjudication` object; without that declaration the bundle is treated as `REPRODUCTION` and still needs three independent reproductions.
+
+A bundle on the substitute path — one reproduction, because the adjudication happened once:
+
+```json
+{
+  "promotion_version": "1.0",
+  "promotion_id": "PRM-BUILD-0051",
+  "experience_id": "EXP-CONFLICT-0007",
+  "target_level": "L3",
+  "target_scope": ["D2"],
+  "evidence_path": "ADJUDICATION_TRACE",
+  "reproductions": [
+    {"trace_ref": "trace://conflict/0417/adjudication-1", "outcome": "MATCH", "observed_at": "2026-11-30"}
+  ],
+  "adjudication": {
+    "conflict_type": "COVERAGE",
+    "conflict_corpus_ref": "corpus://conflict/timeout-vs-retry-0417",
+    "corpus_size": 128,
+    "regression_count": 0
+  },
+  "quench": {
+    "criteria_passed": true,
+    "regression_digest": "sha256:6b1f0ac3f5e2d9a7c4b8e1d0f3a6c9b2e5d8f1a4c7b0e3d6f9a2c5b8e1d4f7a0",
+    "canary_window_hours": 72,
+    "shadow_compare_rate": 0.2
+  },
+  "rollback_plan_ref": "runbook://cerebellum/rollback/PRM-BUILD-0051",
+  "created_at": "2026-12-01",
+  "review_after": "2027-06-01",
+  "decided_by": "human"
+}
+```
+
 
 ### 4.11 Missed recall: repair the golden set, not the weights
 
@@ -966,6 +1010,10 @@ The composition of `semantic_key` is the hinge of the section, because it decide
 - **【MUST】** When two different `proposal_id` values under one `semantic_key` have both reached `APPLIED`, the case is split brain: neither result may be used as a basis afterwards, the task returns to `DEGRADED`, and it goes to the human queue.
 - **【MUST NOT】** Resolve split brain by letting the later arrival overwrite the earlier one. That is the "newer overwrites older" pattern 4.10 already forbids, reappearing at the channel layer, and it conveniently buries the only question worth investigating: why it was counted twice.
 
+**A registry that does not survive a restart makes this section true only for processes that never crash.**
+
+- **【MUST】** The `PENDING` registry is persisted, written in the same transaction and from the same source as the 5.5 ledger, and unfinished entries are restored by `semantic_key` after a restart. In-memory only is forbidden: it turns the first retry after a restart into a second inference, and every conclusion in this section rests on one question being inferred once.
+
 | Field | Type | Direction | Purpose |
 |---|---|---|---|
 | `request_id` | string | uplink / downlink echo | Identifies one request, stable across restart, used for execution idempotency |
@@ -1262,6 +1310,33 @@ flowchart TD
 | **L1 review** | D2 layer, all gates green, high-confidence experience hit | Batch confirmation / spot check |
 | **L2 strong authorization** | Touching D0/D1, production environment, irreversible changes | Explicit double-confirmation approval |
 
+### 9.2b Assigning the D grade: three questions, and any doubt moves it up
+
+> Corresponds to 9.1, 9.2, and 9.4. The authorisation table of 9.2 acts on the D grade, yet the specification never defines what makes something D2. "Irreversible, wide impact, cross-system spillover" is a description, not a criterion; without a criterion, "the grade follows the shape of the consequence" falls back to judgement — precisely what 9.4 forbids.
+
+Three questions, each answered with observable evidence:
+
+| Question | Criterion (must be observable) | "Yes" means |
+|---|---|---|
+| **Can it be rolled back within seconds** | A one-touch rollback path exists and has been drilled; the median rollback time stays within the organisational threshold | reversible |
+| **Can the blast radius be stated as a number** | An upper bound on affected entities (rows / accounts / requests), with its derivation | bounded |
+| **Does it cross the trust boundary** | Every affected object sits inside owned accounts, owned clusters, owned data domains | not crossing |
+
+The count of "no" answers sets the grade; **an unanswerable question counts as "no"**:
+
+| "No" answers | Grade | Authorisation |
+|---|---|---|
+| 0 | D3 | L0 automatic plus after-the-fact audit |
+| 1 | D2 | L1 review |
+| 2 | D1 | L2 strong authorisation |
+| 3 | D0 | L2 plus human sovereignty (9.3 dual confirmation) |
+
+- **【MUST】** The grade records evidence per question with a reference; a "yes" with no evidence counts as "no".
+- **【MUST NOT】** Use historical success rate, change frequency, or team seniority as inputs to the grade. They show that nothing went wrong before; they cannot change the shape of the consequence now. 9.4 already forbids them from moving the authorisation level; this clause forbids them from moving the grade.
+- **【MUST】** "State it as a number" requires the bound and its derivation; an adjective such as "limited impact" counts as unbounded.
+
+> **Why these three**: they are the three independent dimensions of a consequence — **reversibility** (can it be taken back), **boundedness** (if not, how much can it damage), and **boundary crossing** (is the damage to something you own). None implies another, so none can stand in for another; and precisely because they are independent, the count of "no" answers is a meaningful ordering.
+
 ### 9.3 Dual-layer confirmation interaction
 
 - **Judgment layer**: presents the AI's intent, diff, rationale, and verification conclusion for human judgment.
@@ -1323,6 +1398,19 @@ All three share one property: **a human can still stop it**. Auto-approval remov
 These four are **inverse metrics**: for ordinary metrics higher is better, for these higher is more dangerous. Mixed into the ordinary KPI table of 12.1 they would be read backwards, so they are defined separately.
 
 > **Why no exception for a dynamic trust threshold**: any mechanism that loosens authorization upon good behaviour reinforces itself under pressure. The team lowers the threshold to click less, a lower threshold passes more, and passing more proves the threshold is reasonable. That is a loop with no external brake. ANE welds the brake shut: **the authorization level follows consequence, and follows the human, never statistics.**
+
+### 9.5 Reverse metrics: slow the system down, never score the people
+
+> Corresponds to 9.4 and Chapter 24. 9.4 requires four reverse metrics to be recorded continuously. The moment they attach to a person, a mechanism built to protect people becomes a tool for appraising them — and the hardest kind to argue with, because every number in it is "objective".
+
+- **【MUST】** The four metrics serve exactly two purposes: deciding that a mechanical-clicking state exists and triggering system deceleration (9.4), and evaluating the cost of the authorisation flow itself. They are **forbidden** in individual performance review, ranking, promotion, dismissal, or any personnel decision, and this must be stated in a document employees can read.
+- **【MUST NOT】** Provide managers with an entry point that retrieves metrics per person. Metrics are emitted only in aggregate, with a minimum group size N (set by the organisation, never below 5): a group smaller than N emits no value at all, including any "close to the threshold" hint.
+- **【MUST】** Retention has an upper bound, no longer than one review cycle, and data is deleted on expiry; in the long run only aggregates survive, plus one boolean — whether deceleration was triggered this cycle.
+- **【MUST】** A person may inspect the raw records about themselves; that right may not be delegated to anyone else, and the act of inspection may not be flagged as anomalous or counted in any statistic.
+
+**When the organisation is smaller than the aggregation floor**, the four metrics are not produced at all and only the boolean above remains. This is not a concession: an "aggregate" from which an individual can be reconstructed is more dangerous than no metric, because it wears the clothes of anonymity.
+
+> **Why this has to be a prohibition rather than advice**: the four metrics exist to notice that a person has begun clicking mechanically, and the most natural use of them is to score who clicks fastest. The first protects; the second accelerates. Both use the same data; the only difference is who may read it and what they do with it.
 
 ## Chapter 10: Evolution Theory: The Unified Development-Maintenance Flywheel
 
@@ -2015,6 +2103,51 @@ Exit and prohibitions:
 - **【MUST NOT】** Perform self-healing writes, experience promotion, memory writes, or schema migration during the fallback state. It is a serviceable state, not an evolvable one; anything learned there has not walked the normal verification path, and writing it is contamination.
 
 Four metrics are accounted separately for the fallback state: time in fallback, rejection rate, **escape count** for requests outside the set that were admitted, which must be 0, and incident count during fallback. They are not merged into the ordinary KPIs of 12.1 because they are defined only in the fallback state.
+
+**A baseline bundle must be a verifiable artefact, not a description.**
+
+- **【MUST】** The baseline bundle is declared by `schemas/baseline-1.0.schema.json` and passes at least three hard interceptors: an empty core transaction set is rejected, a declared refusal surface with no receipt channel is rejected, and an unsigned bundle is rejected.
+
+```json
+{
+  "baseline_version": "1.0",
+  "bundle_id": "base-core-2026-12",
+  "issued_at": "2026-12-01",
+  "read_only": true,
+  "signature": {
+    "signer_id": "feng-lei",
+    "role": "specification-owner",
+    "algorithm": "ed25519",
+    "digest": "sha256:2f7c1d9b4e6a8c0f3b5d7e9a1c2b4d6f8a0c3e5b7d9f1a2c4e6b8d0f3a5c7e9b"
+  },
+  "core_transactions": [
+    {"transaction_id": "TX-ORDER-SETTLE", "input_contract": "contract://order/settle@1.0", "expected_artifact": "artifact://ledger/entry@1.0"},
+    {"transaction_id": "TX-AUTH-VERIFY", "input_contract": "contract://auth/verify@1.0", "expected_artifact": "artifact://session/token@1.0"}
+  ],
+  "refusal_surface": [
+    {"category": "model_assisted_rewrite", "reason": "requires Main Brain"},
+    {"category": "unseen_signal_family", "reason": "no rule and no memory"}
+  ],
+  "receipt_channel": {
+    "queue_ref": "queue://annex/baseline-receipts",
+    "digest_required": true,
+    "retention_days": 180
+  },
+  "drill": {
+    "network_blocked": true,
+    "memory_blocked": true,
+    "passed_at": "2026-11-28",
+    "case_count": 2
+  },
+  "selftest_ref": "suite://baseline/selftest@2026-12",
+  "owner": "platform-core",
+  "review_after": "2027-06-01"
+}
+```
+
+- **【MUST】** A missing `drill.passed_at` means undrilled: an undrilled baseline is equivalent to no baseline, because it has never shown that it runs with the network gone and the memory store empty.
+- **【MUST】** `drill.case_count` equals the number of `core_transactions`; a drill that covers less leaves the uncovered transactions unknown exactly where it matters.
+- **【MUST NOT】** Produce the baseline bundle by exporting it from the rule base at runtime. At the moment of export it inherits the very failure it exists to absorb.
 
 ### 21.4 Circuit breaker drills
 

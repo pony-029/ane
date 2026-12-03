@@ -453,7 +453,7 @@ flowchart LR
     <thead><tr><th>Dimension</th><th>Criterion</th><th>Pass line</th><th>Consequence of failing</th></tr></thead>
     <tbody>
       <tr><td><b>Decidability</b></td><td>Input features can be computed locally without ambiguity, and feature extraction itself does not call the Main Brain</td><td><code>decidable</code> is true</td><td>Every hit still needs the brain; promotion buys nothing</td></tr>
-      <tr><td><b>Stability</b></td><td>Independent reproductions under the same signature agree on the conclusion</td><td><code>stability_reps</code> ≥ 3</td><td>An accident is taken for a law; the rule misjudges the moment it ships</td></tr>
+      <tr><td><b>Stability</b></td><td>Independent reproductions under the same signature agree on the conclusion</td><td><code>stability_reps</code> ≥ 3 (adjudicated experience: 4.10.1)</td><td>An accident is taken for a law; the rule misjudges the moment it ships</td></tr>
       <tr><td><b>Boundary sharpness</b></td><td>Labelled positive and negative cases exist, and a boundary expression can be written</td><td>positive ≥ 3, negative ≥ 2</td><td>Near-miss situations cannot be separated; the rule degrades into approximate substitution</td></tr>
       <tr><td><b>Observability of staleness</b></td><td>An automatically executable staleness probe must be designated</td><td><code>staleness_probe</code> is not none</td><td>Rot goes unnoticed and the rule becomes a zombie instinct</td></tr>
       <tr><td><b>Net benefit</b></td><td>Hit frequency × per-call brain cost ÷ rule maintenance cost</td><td><code>net_benefit</code> ≥ 1</td><td>The rule costs more than it saves</td></tr>
@@ -710,6 +710,44 @@ flowchart TB
     <li><b>【MUST】</b> On a tie, <b>both rules are demoted to L1</b> with a replayable trace kept, and a human adjudicates; the verdict must re-enter the five-dimension admission of 4.5 as a new experience and may not be written straight back to the Cerebellum.</li>
   </ul>
   <p>The last clause is the one most often skipped: a tie means <b>the available evidence supports neither side</b>. Forcing a human to "pick one" then produces a preference, not a validated rule; writing it straight back bypasses 4.5 and installs a hard rule with zero evidence. Human adjudication supplies <b>direction</b>, not an exemption from inspection.</p>
+  <h4>4.10.1 Substitute evidence for adjudicated experience</h4>
+  <div class="callout quote">Corresponds to the stability dimension of 4.5. The previous paragraph requires the verdict to re-enter 4.5, and 4.5 requires <code>stability_reps</code> ≥ 3: an adjudication happens once and can never produce three independent reproductions. The two clauses cite each other and cannot both be satisfied — a real contradiction left open in v0.14.0. Without a substitute path, the previous paragraph is a sentence that cannot be obeyed.</div>
+  <ul>
+    <li><b>【MUST】</b> Adjudicated experience may substitute <code>stability_reps</code> ≥ 3 with full coverage of the disputed corpus: over the <code>conflict_corpus</code> of that conflict (the union of both sides' <code>boundary_cases</code>), the adjudicated rule's regression count must be 0 and the adjudication trace must be replayable. No other substitution is admissible.</li>
+  </ul>
+  <p>The two kinds of evidence do not prove the same thing, which is why the substitution holds: three reproductions show that an experience was observed repeatedly, while full corpus coverage shows that it does not err where it is supposed to apply. Adjudicated experience never grew out of repeated observation; it grew out of one explicit boundary decision, and demanding three more observations asks it to become a different kind of experience.</p>
+  <ul>
+    <li><b>【MUST NOT】</b> Use the adjudication path to promote a ghost conflict. A ghost conflict is fixed by repairing the signature (see the opening of this section); sending it to adjudication uses a rule to cover a modelling defect.</li>
+    <li><b>【MUST】</b> A promotion bundle on the substitute path declares <code>evidence_path</code> = <code>ADJUDICATION_TRACE</code> and carries an <code>adjudication</code> object; without that declaration the bundle is treated as <code>REPRODUCTION</code> and still needs three independent reproductions.</li>
+  </ul>
+  <p>A bundle on the substitute path — one reproduction, because the adjudication happened once:</p>
+  <pre><code>{
+  "promotion_version": "1.0",
+  "promotion_id": "PRM-BUILD-0051",
+  "experience_id": "EXP-CONFLICT-0007",
+  "target_level": "L3",
+  "target_scope": ["D2"],
+  "evidence_path": "ADJUDICATION_TRACE",
+  "reproductions": [
+    {"trace_ref": "trace://conflict/0417/adjudication-1", "outcome": "MATCH", "observed_at": "2026-11-30"}
+  ],
+  "adjudication": {
+    "conflict_type": "COVERAGE",
+    "conflict_corpus_ref": "corpus://conflict/timeout-vs-retry-0417",
+    "corpus_size": 128,
+    "regression_count": 0
+  },
+  "quench": {
+    "criteria_passed": true,
+    "regression_digest": "sha256:6b1f0ac3f5e2d9a7c4b8e1d0f3a6c9b2e5d8f1a4c7b0e3d6f9a2c5b8e1d4f7a0",
+    "canary_window_hours": 72,
+    "shadow_compare_rate": 0.2
+  },
+  "rollback_plan_ref": "runbook://cerebellum/rollback/PRM-BUILD-0051",
+  "created_at": "2026-12-01",
+  "review_after": "2027-06-01",
+  "decided_by": "human"
+}</code></pre>
 
   <h3>4.11 Missed recall: repair the golden set, not the weights</h3>
   <div class="callout quote">Relates to 4.7. "<code>false_negatives</code> must be 0" is a statement about the golden set; a real miss in production means <b>the golden set is incomplete</b>, not that "the weights need online learning".</div>
@@ -988,6 +1026,10 @@ stateDiagram-v2
     <li><b>【MUST】</b> When two different <code>proposal_id</code> values under one <code>semantic_key</code> have both reached <code>APPLIED</code>, the case is split brain: neither result may be used as a basis afterwards, the task returns to <code>DEGRADED</code>, and it goes to the human queue.</li>
     <li><b>【MUST NOT】</b> Resolve split brain by letting the later arrival overwrite the earlier one. That is the "newer overwrites older" pattern 4.10 already forbids, reappearing at the channel layer, and it conveniently buries the only question worth investigating: why it was counted twice.</li>
   </ul>
+  <p><b>A registry that does not survive a restart makes this section true only for processes that never crash.</b></p>
+  <ul>
+    <li><b>【MUST】</b> The <code>PENDING</code> registry is persisted, written in the same transaction and from the same source as the 5.5 ledger, and unfinished entries are restored by <code>semantic_key</code> after a restart. In-memory only is forbidden: it turns the first retry after a restart into a second inference, and every conclusion in this section rests on one question being inferred once.</li>
+  </ul>
   <div class="tw"><table>
     <thead><tr><th>Field</th><th>Type</th><th>Direction</th><th>Purpose</th></tr></thead>
     <tbody>
@@ -1257,6 +1299,34 @@ sequenceDiagram
   </div>
 </section>
 
+  <h3>9.2b Assigning the D grade: three questions, and any doubt moves it up</h3>
+  <div class="callout quote">Corresponds to 9.1, 9.2, and 9.4. The authorisation table of 9.2 acts on the D grade, yet the specification never defines what makes something D2. "Irreversible, wide impact, cross-system spillover" is a description, not a criterion; without a criterion, "the grade follows the shape of the consequence" falls back to judgement — precisely what 9.4 forbids.</div>
+  <p>Three questions, each answered with observable evidence:</p>
+  <div class="tw"><table>
+    <thead><tr><th>Question</th><th>Criterion (must be observable)</th><th>"Yes" means</th></tr></thead>
+    <tbody>
+      <tr><td><b>Can it be rolled back within seconds</b></td><td>A one-touch rollback path exists and has been drilled; the median rollback time stays within the organisational threshold</td><td>reversible</td></tr>
+      <tr><td><b>Can the blast radius be stated as a number</b></td><td>An upper bound on affected entities (rows / accounts / requests), with its derivation</td><td>bounded</td></tr>
+      <tr><td><b>Does it cross the trust boundary</b></td><td>Every affected object sits inside owned accounts, owned clusters, owned data domains</td><td>not crossing</td></tr>
+    </tbody>
+  </table></div>
+  <p>The count of "no" answers sets the grade; <b>an unanswerable question counts as "no"</b>:</p>
+  <div class="tw"><table>
+    <thead><tr><th>"No" answers</th><th>Grade</th><th>Authorisation</th></tr></thead>
+    <tbody>
+      <tr><td>0</td><td>D3</td><td>L0 automatic plus after-the-fact audit</td></tr>
+      <tr><td>1</td><td>D2</td><td>L1 review</td></tr>
+      <tr><td>2</td><td>D1</td><td>L2 strong authorisation</td></tr>
+      <tr><td>3</td><td>D0</td><td>L2 plus human sovereignty (9.3 dual confirmation)</td></tr>
+    </tbody>
+  </table></div>
+  <ul>
+    <li><b>【MUST】</b> The grade records evidence per question with a reference; a "yes" with no evidence counts as "no".</li>
+    <li><b>【MUST NOT】</b> Use historical success rate, change frequency, or team seniority as inputs to the grade. They show that nothing went wrong before; they cannot change the shape of the consequence now. 9.4 already forbids them from moving the authorisation level; this clause forbids them from moving the grade.</li>
+    <li><b>【MUST】</b> "State it as a number" requires the bound and its derivation; an adjective such as "limited impact" counts as unbounded.</li>
+  </ul>
+  <div class="callout quote"><b>Why these three</b>: they are the three independent dimensions of a consequence — <b>reversibility</b> (can it be taken back), <b>boundedness</b> (if not, how much can it damage), and <b>boundary crossing</b> (is the damage to something you own). None implies another, so none can stand in for another; and precisely because they are independent, the count of "no" answers is a meaningful ordering.</div>
+
   <h3>9.4 Approval fatigue: treat fatigue as a risk, not success as a licence</h3>
   <div class="callout quote">Relates to axiom four, human sovereignty, and to 9.2. At high frequency a human clicking "approve" hundreds of times a day is normal; once it becomes mechanical clicking, the last line of defence against self-deception is gone in all but name. This section handles that real risk — and the handling is precisely <b>not</b> to automate the approval away.</div>
   <p>Start by dismantling a popular but wrong inference: <b>"this D2 operation succeeded 100 times out of 100, so it can be temporarily downgraded to after-the-fact audit"</b>. That inference conflates two quantities:</p>
@@ -1286,6 +1356,17 @@ sequenceDiagram
   </ul>
   <p>These four are <b>inverse metrics</b>: for ordinary metrics higher is better, for these higher is more dangerous. Mixed into the ordinary KPI table of 12.1 they would be read backwards, so they are defined separately.</p>
   <div class="callout quote"><b>Why no exception for a dynamic trust threshold</b>: any mechanism that loosens authorization upon good behaviour reinforces itself under pressure. The team lowers the threshold to click less, a lower threshold passes more, and passing more proves the threshold is reasonable. That is a loop with no external brake. ANE welds the brake shut: <b>the authorization level follows consequence, and follows the human, never statistics.</b></div>
+
+  <h3>9.5 Reverse metrics: slow the system down, never score the people</h3>
+  <div class="callout quote">Corresponds to 9.4 and Chapter 24. 9.4 requires four reverse metrics to be recorded continuously. The moment they attach to a person, a mechanism built to protect people becomes a tool for appraising them — and the hardest kind to argue with, because every number in it is "objective".</div>
+  <ul>
+    <li><b>【MUST】</b> The four metrics serve exactly two purposes: deciding that a mechanical-clicking state exists and triggering system deceleration (9.4), and evaluating the cost of the authorisation flow itself. They are <b>forbidden</b> in individual performance review, ranking, promotion, dismissal, or any personnel decision, and this must be stated in a document employees can read.</li>
+    <li><b>【MUST NOT】</b> Provide managers with an entry point that retrieves metrics per person. Metrics are emitted only in aggregate, with a minimum group size N (set by the organisation, never below 5): a group smaller than N emits no value at all, including any "close to the threshold" hint.</li>
+    <li><b>【MUST】</b> Retention has an upper bound, no longer than one review cycle, and data is deleted on expiry; in the long run only aggregates survive, plus one boolean — whether deceleration was triggered this cycle.</li>
+    <li><b>【MUST】</b> A person may inspect the raw records about themselves; that right may not be delegated to anyone else, and the act of inspection may not be flagged as anomalous or counted in any statistic.</li>
+  </ul>
+  <p><b>When the organisation is smaller than the aggregation floor</b>, the four metrics are not produced at all and only the boolean above remains. This is not a concession: an "aggregate" from which an individual can be reconstructed is more dangerous than no metric, because it wears the clothes of anonymity.</p>
+  <div class="callout quote"><b>Why this has to be a prohibition rather than advice</b>: the four metrics exist to notice that a person has begun clicking mechanically, and the most natural use of them is to score who clicks fastest. The first protects; the second accelerates. Both use the same data; the only difference is who may read it and what they do with it.</div>
 
 <!-- ================= CH10 ================= -->
 <section id="ch10">
@@ -1879,6 +1960,52 @@ flowchart TB
     <li><b>【MUST NOT】</b> Perform self-healing writes, experience promotion, memory writes, or schema migration during the fallback state. It is a serviceable state, not an evolvable one; anything learned there has not walked the normal verification path, and writing it is contamination.</li>
   </ul>
   <p>Four metrics are accounted separately for the fallback state: time in fallback, rejection rate, <b>escape count</b> for requests outside the set that were admitted, which must be 0, and incident count during fallback. They are not merged into the ordinary KPIs of 12.1 because they are defined only in the fallback state.</p>
+  <p><b>A baseline bundle must be a verifiable artefact, not a description.</b></p>
+  <ul>
+    <li><b>【MUST】</b> The baseline bundle is declared by <code>schemas/baseline-1.0.schema.json</code> and passes at least three hard interceptors: an empty core transaction set is rejected, a declared refusal surface with no receipt channel is rejected, and an unsigned bundle is rejected.</li>
+  </ul>
+  <pre><code>{
+  "baseline_version": "1.0",
+  "bundle_id": "base-core-2026-12",
+  "issued_at": "2026-12-01",
+  "read_only": true,
+  "signature": {
+    "signer_id": "feng-lei",
+    "role": "specification-owner",
+    "algorithm": "ed25519",
+    "digest": "sha256:2f7c1d9b4e6a8c0f3b5d7e9a1c2b4d6f8a0c3e5b7d9f1a2c4e6b8d0f3a5c7e9b"
+  },
+  "core_transactions": [
+    {"transaction_id": "TX-ORDER-SETTLE", "input_contract": "contract://order/settle@1.0", "expected_artifact": "artifact://ledger/entry@1.0"},
+    {"transaction_id": "TX-AUTH-VERIFY", "input_contract": "contract://auth/verify@1.0", "expected_artifact": "artifact://session/token@1.0"}
+  ],
+  "refusal_surface": [
+    {"category": "model_assisted_rewrite", "reason": "requires Main Brain"},
+    {"category": "unseen_signal_family", "reason": "no rule and no memory"}
+  ],
+  "receipt_channel": {
+    "queue_ref": "queue://annex/baseline-receipts",
+    "digest_required": true,
+    "retention_days": 180
+  },
+  "drill": {
+    "network_blocked": true,
+    "memory_blocked": true,
+    "passed_at": "2026-11-28",
+    "case_count": 2
+  },
+  "selftest_ref": "suite://baseline/selftest@2026-12",
+  "owner": "platform-core",
+  "review_after": "2027-06-01"
+}</code></pre>
+  <ul>
+    <li><b>【MUST】</b> A missing <code>drill.passed_at</code> means undrilled: an undrilled baseline is equivalent to no baseline, because it has never shown that it runs with the network gone and the memory store empty.</li>
+    <li><b>【MUST】</b> <code>drill.case_count</code> equals the number of <code>core_transactions</code>; a drill that covers less leaves the uncovered transactions unknown exactly where it matters.</li>
+    <li><b>【MUST NOT】</b> Produce the baseline bundle by exporting it from the rule base at runtime. At the moment of export it inherits the very failure it exists to absorb.</li>
+  </ul>
+
+  <h3>21.4 Circuit breaker drills</h3>
+  <p>The global circuit breaker must be drilled regularly like a fire drill, recording trigger latency, correctness of the locked steady state, and recovery procedure. A circuit breaker never drilled is considered nonexistent.</p>
 
   <h3>21.5 Incident Response and Blameless Postmortem</h3>
   <div class="callout warn"><span class="lbl">From 10.5</span>"Same-round reporting of failures" is a reporting discipline; this section covers the step after reporting — turning an incident into an evolution. <b>Honest reporting without a postmortem only creates ledger noise.</b></div>
@@ -3074,19 +3201,18 @@ flowchart LR
 
 <section id="ch43">
 <h2 class="sec"><span class="num">Chapter 43</span>Converting Legacy Software into a Living System</h2>
-<p>## Chapter 43 · Converting Legacy Software into a Living System</p>
 <div class="callout warn"><b>【Original to this specification】</b> This chapter answers a practical question: <b>how does an already-running legacy system become a living system conforming to this specification, step by step?</b> Chapter 27 gives the organization-level "six adoption steps" (macro path); this chapter gives the "surgical procedure" for a single system (micro tactics). They complement each other: Ch.27 decides whether and how far to go; Ch.43 decides where to make the incision.</div>
-<p>### 43.1 Stance: no rewrite, progressive replacement</p>
+<h3>43.1 Stance: no rewrite, progressive replacement</h3>
 <div class="callout warn">Traces to Axiom 3 (prove what can be proved) and the adoption principles (27.1). Conversion is not a teardown — it is <b>block-by-block replacement of a running system, fully reversible throughout</b>.</div>
 <div class="tw"><table><tbody><tr><td>Stance</td><td>Meaning</td><td>Failure if violated</td><td>Level</td></tr><tr><td><b>No wholesale rewrite</b></td><td>Cut in at a local high-value module; no one-shot full rewrite</td><td>Uncontrolled risk, no rollback</td><td>【MUST】</td></tr><tr><td><b>Observe before change</b></td><td>Do not alter decision logic before interaction tracing (13.5) exists</td><td>Change without knowing right/wrong</td><td>【MUST】</td></tr><tr><td><b>Static first</b></td><td>Fix the deterministic base (types/state machine/invariants) before adding intelligence</td><td>Building on quicksand</td><td>【MUST】</td></tr><tr><td><b>Dual-track reversible</b></td><td>New and old coexist each stage; switch only after verification</td><td>Switching equals incident</td><td>【MUST】</td></tr></tbody></table></div>
-<p>### 43.2 Legacy fitness tiers</p>
+<h3>43.2 Legacy fitness tiers</h3>
 <p><b>【Original to this specification】</b> Not every system suits the same degree of conversion. Classify before cutting to avoid "one size fits all".</p>
 <div class="tw"><table><tbody><tr><td>Tier</td><td>Legacy traits</td><td>Conversion strategy</td><td>Target tier</td><td>Level</td></tr><tr><td><b>T1 easy</b></td><td>Clear state machine, enumerable rules, defined boundaries</td><td>Apply the five-stage surgery (43.3) directly</td><td>L4–L5</td><td>【SHOULD】</td></tr><tr><td><b>T2 isolate</b></td><td>Mixed logic, no state machine, stable interfaces</td><td>Add anti-corruption layer + observation, then strangler-replace module by module</td><td>L2–L4</td><td>【SHOULD】</td></tr><tr><td><b>T3 wrap</b></td><td>Legacy closed-source / unmodifiable core</td><td>Connect as external capability via IOP (Ch.38); do not convert internals</td><td>As-is</td><td>【MAY】</td></tr><tr><td><b>T4 avoid</b></td><td>Hard real-time deadlines, legally immutable flows</td><td>Add observation + sovereignty layer around it; core untouched</td><td>L0–L1</td><td>【MUST】 preserve</td></tr></tbody></table></div>
 <div class="callout warn"><b>【MUST】</b> T3/T4 components must not be declared as converted living systems; <b>【MUST】</b> the tier decision is written to the conversion ledger as input to conformance assessment (ANE-CONF).</div>
-<p>### 43.3 Five-stage conversion surgery</p>
+<h3>43.3 Five-stage conversion surgery</h3>
 <div class="tw"><table><tbody><tr><td>Stage</td><td>Action (organ mapping)</td><td>Entry condition</td><td>Exit verification</td><td>Level</td></tr><tr><td>① Observation implant (immunity pre)</td><td>Add L1/L2/L3 trace logs with trace-id (13.5), record only</td><td>Grey-deployable</td><td>Key paths fully traced and replayable</td><td>【MUST】</td></tr><tr><td>② Base fixation (skeleton)</td><td>Extract D0 immutable core, add types/state machine/invariants/contract tests</td><td>Observation in place</td><td>Provable base with rollback point</td><td>【MUST】</td></tr><tr><td>③ Cerebellum implant (cerebellum)</td><td>Sink high-frequency if-else rules into local deterministic layer; throw <code>UnknownSignal</code> on miss</td><td>Base stable</td><td>Local interception rate met</td><td>【MUST】</td></tr><tr><td>④ Memory loop (hippocampus)</td><td>Attach experience records, read-only retrieval first, write only after validation (Ch.6)</td><td>Cerebellum ready</td><td>Similar questions no longer reach the brain</td><td>【SHOULD】</td></tr><tr><td>⑤ Sovereignty + immunity (sovereignty + immunity)</td><td>Add dual-fold authorization (13.4), dual-track verification (Ch.7), breaker (21.4)</td><td>Memory active</td><td>Breaker drill passed, human can cut off</td><td>【MUST】</td></tr><tr><td>⑥ Self-heal + flywheel (self-heal)</td><td>Enable automatic repair and sense→consolidate flywheel (Ch.8/11)</td><td>Immunity mature</td><td>Self-heal success rate met</td><td>【MAY】</td></tr></tbody></table></div>
 <div class="callout warn">Stage ⑥ matches step ⑥ of Ch.27 as a high-risk option; <b>【MUST】</b> enabling ⑥ before passing ⑤ is forbidden.</div>
-<p>### 43.4 Strangler replacement and dual-track running</p>
+<h3>43.4 Strangler replacement and dual-track running</h3>
 <p><b>【Adopted】</b> The Strangler Fig Pattern is an established industry practice for progressive replacement (<b>adopted</b>), adapted here to living-system conversion.</p>
 <p>B --> C["Dual-track<br/>record only"]</p>
 <p>C --> D["Small grey release<br/>1%→5%→25%"]</p>
@@ -3094,14 +3220,14 @@ flowchart LR
 <p>E --> F["Legacy retired<br/>evidence archived"]</p>
 <p>```</p>
 <div class="tw"><table><tbody><tr><td>Mechanism</td><td>Practice</td><td>Key discipline</td><td>Level</td></tr><tr><td>Shadow mode</td><td>New and old process same input; new produces output without effect</td><td>Compare diffs, no side effects</td><td>【MUST】</td></tr><tr><td>Dual-track consistency</td><td>Compare new/old output by digest; stop rollout if diff exceeds threshold</td><td>Visible diffs before scaling</td><td>【MUST】</td></tr><tr><td>Small grey release</td><td>Scale 1%→5%→25%→100%, SLO each step</td><td>Auto-rollback on breach (27.4)</td><td>【MUST】</td></tr><tr><td>Front router</td><td>Split traffic at a stable entry, avoid changing callers</td><td>Router itself observable and reversible</td><td>【SHOULD】</td></tr><tr><td>Legacy retirement</td><td>Retire after stable full traffic; archive evidence and ledger</td><td>Retireable but responsibility persists (39.5)</td><td>【MUST】</td></tr></tbody></table></div>
-<p>### 43.5 State and data migration</p>
+<h3>43.5 State and data migration</h3>
 <div class="tw"><table><tbody><tr><td>Data tier</td><td>Migration strategy (per 41.1 temperature tiers)</td><td>Forbidden</td><td>Level</td></tr><tr><td>Hot (rules/state/context)</td><td>Rebuild in new cerebellum, do not copy runtime memory from legacy</td><td>Direct memory-state copy</td><td>【MUST】</td></tr><tr><td>Warm (experience/audit/recent ledger)</td><td>Migrate only promoted experience digests and evidence refs, write after validation</td><td>Migrate raw unverified experience</td><td>【MUST】</td></tr><tr><td>Cold (audit logs/evidence)</td><td>Archive as-is, keep append-only and searchable</td><td>Clear history during conversion</td><td>【MUST】</td></tr><tr><td>Frozen (legal retention)</td><td>Do not migrate or rewrite; register reference in new system</td><td>Rewrite legal credentials</td><td>【MUST】</td></tr></tbody></table></div>
 <div class="callout warn"><b>【MUST】</b> Keep <code>organism_id</code> and experience lineage continuous during conversion so the responsibility chain holds (41.3); <b>【MUST】</b> cross-sovereign data migration follows 20.2 compliance alignment.</div>
-<p>### 43.6 Non-convertible components and failure modes</p>
+<h3>43.6 Non-convertible components and failure modes</h3>
 <div class="tw"><table><tbody><tr><td>Component / failure mode</td><td>Handling</td><td>Level</td></tr><tr><td>Hard real-time deadline logic</td><td>Keep in deterministic layer, never delegate to intelligence (P1)</td><td>【MUST】</td></tr><tr><td>Legally immutable flows</td><td>Keep as-is, add sovereignty observation only</td><td>【MUST】</td></tr><tr><td>Closed-source unmodifiable core</td><td>Connect via IOP as external capability (T3)</td><td>【MAY】</td></tr><tr><td>"Two truths" coexisting too long</td><td>Set a conversion deadline; force convergence or rollback</td><td>【MUST】</td></tr><tr><td>Experience store polluted before governance</td><td>Insist on write-after-validation (Axiom 4)</td><td>【MUST】</td></tr><tr><td>Skip observation, go straight to self-heal</td><td>Forbidden (43.1)</td><td>【MUST NOT】</td></tr></tbody></table></div>
-<p>### 43.7 Conversion completion criteria</p>
+<h3>43.7 Conversion completion criteria</h3>
 <p><b>【MUST】</b> Declare conversion complete only when: ① target modules pass conformance checks at their declared tier (Ch.26); ② legacy system retired or explicitly labeled T3/T4 external/immutable core; ③ conversion ledger, evidence and rollback records fully archived; ④ human sovereignty layer confirms in writing. <b>【SHOULD】</b> Run a full observation period with no major degradation before closing the conversion ledger. <b>【MAY】</b> Publish an externally verifiable conversion report so ecosystem partners can check capability boundaries (Ch.38).</p>
-<p>### 43.8 Chapter mandatory/optional checklist</p>
+<h3>43.8 Chapter mandatory/optional checklist</h3>
 <div class="tw"><table><tbody><tr><td>Item</td><td>Level</td><td>Rationale</td></tr><tr><td>No wholesale rewrite, observe before change</td><td>【MUST】</td><td>Control risk surface</td></tr><tr><td>Legacy fitness tiers (T1–T4)</td><td>【MUST】</td><td>Avoid one-size-fits-all</td></tr><tr><td>Five-stage surgery ①–⑤</td><td>【MUST】</td><td>Skeleton and sovereignty baseline</td></tr><tr><td>Strangler dual-track + grey release + rollback</td><td>【MUST】</td><td>Switch safety</td></tr><tr><td>Tiered state migration, continuous responsibility chain</td><td>【MUST】</td><td>Memory moat and compliance</td></tr><tr><td>Self-heal flywheel stage ⑥</td><td>【MAY】</td><td>High risk, needs mature immunity</td></tr><tr><td>Closed-source core via IOP</td><td>【MAY】</td><td>Depends on legacy structure</td></tr><tr><td>External conversion report</td><td>【MAY】</td><td>Ecosystem collaboration enhancement</td></tr></tbody></table></div>
 <h3>43.9 Machine-readable conversion ledger</h3>
 <p><b>【Original to this specification】</b> Clause 43.2 requires that the fitness-tier conclusion be written into a conversion ledger. This section gives a machine-readable sample and field glossary so that tiering, stage exit verification, grey-release decisions and completion criteria can be checked by a program. The contract is defined in <code>schemas/conversion-1.0.schema.json</code> and routed automatically by <code>tools/validate_ntp.py</code> on payload markers.</p>

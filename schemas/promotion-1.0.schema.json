@@ -56,7 +56,7 @@
     },
     "reproductions": {
       "type": "array",
-      "minItems": 3,
+      "minItems": 1,
       "maxItems": 64,
       "items": {
         "type": "object",
@@ -85,7 +85,52 @@
           }
         }
       },
-      "description": "Independent reproductions backing the promotion. Fewer than three is inadmissible (4.5 stability dimension)."
+      "description": "Independent reproductions backing the promotion. Fewer than three is inadmissible on the REPRODUCTION path (4.5 stability dimension); the ADJUDICATION_TRACE path substitutes corpus coverage, so the count may be one (4.10.1). The conditional rule lives in tools/validate_ntp.py, because JSON Schema cannot express it without duplicating the whole object."
+    },
+    "evidence_path": {
+      "enum": [
+        "REPRODUCTION",
+        "ADJUDICATION_TRACE"
+      ],
+      "description": "Which kind of evidence admits this promotion. REPRODUCTION (the default when absent) requires three or more independent reproductions. ADJUDICATION_TRACE is the substitute path of 4.10.1: a single adjudication, backed by zero regressions over the conflict corpus. Only conflicts that were actually adjudicated may use it; ghost conflicts may not."
+    },
+    "adjudication": {
+      "type": "object",
+      "required": [
+        "conflict_type",
+        "conflict_corpus_ref",
+        "corpus_size",
+        "regression_count"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "conflict_type": {
+          "enum": [
+            "GHOST",
+            "COVERAGE",
+            "DOMAIN_OVERLAP"
+          ],
+          "description": "GHOST is a legal enum member only so the gate can reject it precisely: a ghost conflict is a signature-extraction defect and must never be adjudicated (4.10)."
+        },
+        "conflict_corpus_ref": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "corpus_size": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000000,
+          "description": "Number of samples in the union of both sides' boundary cases. An empty corpus is not evidence."
+        },
+        "regression_count": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000,
+          "description": "Samples where the adjudicated rule contradicts a case the losing rule got right. Must be zero (4.10.1)."
+        }
+      },
+      "description": "Present only on the ADJUDICATION_TRACE path. Declaring it without evidence_path describes nothing, and the gate rejects that."
     },
     "human_endorsement": {
       "type": "object",

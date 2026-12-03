@@ -14,21 +14,35 @@ added to MD and forgotten in HTML passes silently — exactly what happened in
 v0.13.0 with `candidate_hints` and `bundle_hint`. Field names must therefore
 match across tracks, independently of clause matching.
 
+A third dimension compares STRUCTURE: every `###` section heading in the
+Markdown source must appear somewhere in the HTML body. Clause comparison
+cannot see this either, because a section made only of prose and a diagram
+carries no normative marker — §21.4 (熔断演练) was missing from all three HTML
+tracks for exactly that reason. Comparing headings naively fails on a document
+this size (the HTML uses identical wording for only part of its headings), so
+the check is a ratchet: `schemas/structure-baseline.json` registers the gaps
+that already exist, a NEW gap fails the gate, and a registered gap that has
+been fixed must be removed from the register (a register that never shrinks is
+not a register, it is a permission).
+
 Usage:
   python tools/check_dual_format.py                 # check all configured pairs
   python tools/check_dual_format.py --verbose       # also print matched clauses
   python tools/check_dual_format.py --md A.md --html A.html
+  python tools/check_dual_format.py --write-baseline  # regenerate the register
 
 Exit code 0 = all clauses aligned, 1 = divergence found.
 """
 import argparse
 import difflib
 import html
+import json
 import pathlib
 import re
 import sys
 
 BASE = pathlib.Path(__file__).resolve().parent.parent
+STRUCTURE_BASELINE = BASE / "schemas" / "structure-baseline.json"
 PAIRS = [
     # DEBUG pair is gitignored: skipped locally-day-one but graceful in CI clone.
     ("ANE规范-AI原生软件生命体工程范式-DEBUG开发版.md",
@@ -42,6 +56,8 @@ PAIRS = [
 LEVELS = r"【(?:必须|应当|可选|禁止|MUST|SHOULD|MAY)】|\b(?:MUST|SHOULD|MAY|MUST\s+NOT)\b"
 MENTION_RE = re.compile(r"【(?:必须|应当|可选|禁止)】\s*[/*、,，]|\b(?:MUST|SHOULD|MAY)\s*/")
 THRESHOLD = 0.72
+# A heading counts as reworded, not missing, above this similarity to some <h3>.
+REWORDED_THRESHOLD = 0.75
 
 TAG_RE = re.compile(r"<[^>]+>")
 
@@ -135,12 +151,73 @@ def compare(md_items, html_items):
     return pairs, md_only, pool
 
 
-def check_pair(md_path, html_path, verbose):
+# Key for structural comparison: markup, numbering, punctuation and case all go.
+# Chinese keeps its characters, so "9.2b 分级授权" -> "分级授权".
+STRUCT_KEEP_RE = re.compile(r"[^0-9a-z\u4e00-\u9fff]+")
+SECTION_NUM_RE = re.compile(r"^\d+(?:\.\d+)?[a-z]?[\s.．、]+")
+
+
+def structure_key(raw):
+    """Normalise a heading or a body into a comparison key."""
+    s = html.unescape(raw)
+    s = TAG_RE.sub("", s)
+    s = SECTION_NUM_RE.sub("", s.strip())
+    return STRUCT_KEEP_RE.sub("", s.lower())
+
+
+def md_section_titles(text):
+    """Return the raw `###` headings of the Markdown body."""
+    return [m.group(1).strip()
+            for m in re.finditer(r"^### (.+)$", body_only_md(text), re.M)]
+
+
+def missing_sections(md_text, html_text):
+    """Sections whose heading text does not appear anywhere in the HTML body.
+
+    Presence is checked over the whole body rather than over `<h3>` alone: the
+    hand-designed HTML renders several sections as `<h4>` or converts them into
+    diagrams, and a criterion that demanded an `<h3>` would report formatting as
+    a missing section. A heading that was reworded rather than dropped is
+    accepted when it stays close to some `<h3>` title, so the register records
+    absent sections instead of translation drift. What it does catch is a
+    section that never made it across in any form.
+    """
+    html_body = body_only_html(html_text)
+    body_key = structure_key(html_body)
+    h3_keys = [structure_key(m.group(1))
+               for m in re.finditer(r"<h3[^>]*>(.*?)</h3>", html_body, re.S)]
+    out = []
+    for title in md_section_titles(md_text):
+        key = structure_key(title)
+        if len(key) < 3 or key in body_key:
+            continue
+        best = max((difflib.SequenceMatcher(None, key, h, autojunk=False).ratio()
+                    for h in h3_keys), default=0.0)
+        if best < REWORDED_THRESHOLD:
+            out.append(title)
+    return out
+
+
+def load_structure_baseline():
+    if not STRUCTURE_BASELINE.exists():
+        return {"version": "1.0", "pairs": {}}
+    return json.loads(STRUCTURE_BASELINE.read_text(encoding="utf-8"))
+
+
+def write_structure_baseline(registry):
+    registry["pairs"] = {k: sorted(v) for k, v in sorted(registry["pairs"].items())}
+    STRUCTURE_BASELINE.write_text(
+        json.dumps(registry, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    total = sum(len(v) for v in registry["pairs"].values())
+    print(f"\nstructure baseline written: {len(registry['pairs'])} pairs, {total} registered gaps")
+
+
+def check_pair(md_path, html_path, verbose, registry=None):
     mdp, htmlp = pathlib.Path(md_path), pathlib.Path(html_path)
     if not mdp.exists() or not htmlp.exists():
         missing = mdp.name if not mdp.exists() else htmlp.name
         print(f"\n=== {pathlib.Path(md_path).name} ===\n  [SKIP] {missing} not present (untracked debug track)")
-        return 0
+        return 0, 0
     md_text = mdp.read_text(encoding="utf-8")
     html_text = htmlp.read_text(encoding="utf-8")
     md_items = extract_md(md_text)
@@ -167,7 +244,30 @@ def check_pair(md_path, html_path, verbose):
         print(f"  [FIELD-MD-ONLY] {field} ({typ})")
     for field, typ in f_html_only:
         print(f"  [FIELD-HTML-ONLY] {field} ({typ})")
-    return len(md_only) + len(html_only) + len(f_md_only) + len(f_html_only)
+
+    # ---- markup leak ----
+    # The section converter refuses to guess, but an unsupported Markdown
+    # construct used to fall through as a paragraph and ship as literal "####".
+    # That is invisible to clause comparison (no normative marker), so the raw
+    # Markdown syntax is checked directly.
+    leaks = [m.group(0).lstrip(">").strip()[:60]
+             for m in re.finditer(r"(?m)(?:^|>)[ \t]*#{2,6}[ \t]", body_only_html(html_text))]
+    for leak in leaks:
+        print(f"  [MARKUP-LEAK] {leak}")
+
+    # ---- structure ratchet ----
+    gaps = missing_sections(md_text, html_text)
+    registered = list((registry or {}).get("pairs", {}).get(name, []))
+    new_gaps = [g for g in gaps if g not in registered]
+    cleared = [g for g in registered if g not in gaps]
+    print(f"  sections: {len(md_section_titles(md_text))} in MD, "
+          f"{len(gaps)} absent from HTML, {len(registered)} registered")
+    for title in new_gaps:
+        print(f"  [SECTION-GAP] {title}")
+    for title in cleared:
+        print(f"  [SECTION-STALE] {title} (present again — remove it from the register)")
+    return (len(md_only) + len(html_only) + len(f_md_only) + len(f_html_only)
+            + len(new_gaps) + len(cleared) + len(leaks)), len(new_gaps)
 
 
 def main():
@@ -175,6 +275,8 @@ def main():
     ap.add_argument("--md")
     ap.add_argument("--html")
     ap.add_argument("--verbose", action="store_true")
+    ap.add_argument("--write-baseline", action="store_true",
+                    help="regenerate the structural-debt register from the current tree")
     args = ap.parse_args()
     if args.md or args.html:
         if not (args.md and args.html):
@@ -182,8 +284,26 @@ def main():
         pairs = [(args.md, args.html)]
     else:
         pairs = [(str(BASE / m), str(BASE / h)) for m, h in PAIRS]
-    failures = sum(check_pair(m, h, args.verbose) for m, h in pairs)
-    print(f"\nG8 gate: {failures} divergent clauses")
+
+    registry = load_structure_baseline()
+
+    if args.write_baseline:
+        for m, h in pairs:
+            mdp, htmlp = pathlib.Path(m), pathlib.Path(h)
+            if not mdp.exists() or not htmlp.exists():
+                continue
+            registry["pairs"][mdp.name] = missing_sections(
+                mdp.read_text(encoding="utf-8"), htmlp.read_text(encoding="utf-8"))
+        write_structure_baseline(registry)
+        return 0
+
+    failures = 0
+    gaps = 0
+    for m, h in pairs:
+        f, g = check_pair(m, h, args.verbose, registry)
+        failures += f
+        gaps += g
+    print(f"\nG8 gate: {failures} divergent clauses, {gaps} new structural gaps")
     return 0 if failures == 0 else 1
 
 

@@ -27,6 +27,7 @@ DEFAULT_CONVERSION_SCHEMA = pathlib.Path(__file__).resolve().parent.parent / "sc
 DEFAULT_EXPERIENCE_SCHEMA = pathlib.Path(__file__).resolve().parent.parent / "schemas" / "experience-1.0.schema.json"
 DEFAULT_PAW_SCHEMA = pathlib.Path(__file__).resolve().parent.parent / "schemas" / "paw-1.0.schema.json"
 DEFAULT_PROMOTION_SCHEMA = pathlib.Path(__file__).resolve().parent.parent / "schemas" / "promotion-1.0.schema.json"
+DEFAULT_BASELINE_SCHEMA = pathlib.Path(__file__).resolve().parent.parent / "schemas" / "baseline-1.0.schema.json"
 DEFAULT_BANNED = pathlib.Path(__file__).resolve().parent.parent / "schemas" / "banned-terms.json"
 DEFAULT_DOCS = [
     "ANE规范-AI原生软件生命体工程范式-DEBUG开发版.md",
@@ -169,6 +170,7 @@ EXPERIENCE_DIGEST = "experience_digest"
 
 PAW_MARKER = "paw_version"
 PROMOTION_MARKER = "promotion_version"
+BASELINE_MARKER = "baseline_version"
 
 
 def experience_semantics(inst):
@@ -353,9 +355,80 @@ def promotion_semantics(inst):
     if inst.get("decided_by") == "delegated_gate" and scope & {"D0", "D1"}:
         errors.append("$.decided_by: delegated_gate may never close a D0/D1-scoped promotion (4.9)")
 
+    # Evidence path (4.10.1): the REPRODUCTION path needs three independent
+    # reproductions, the ADJUDICATION_TRACE path substitutes corpus coverage.
+    # Both gates live here because JSON Schema cannot make minItems conditional.
+    path = inst.get("evidence_path", "REPRODUCTION")
+    adjudication = inst.get("adjudication")
+    if path == "ADJUDICATION_TRACE":
+        if not adjudication:
+            errors.append("$.adjudication: ADJUDICATION_TRACE is a claim with no record; the "
+                          "substitute path is the adjudication itself (4.10.1)")
+        else:
+            if adjudication.get("conflict_type") == "GHOST":
+                errors.append("$.adjudication.conflict_type: a ghost conflict may not be "
+                              "adjudicated — the rules disagree because the signature is too weak, "
+                              "so the fix is feature extraction, not a verdict (4.10)")
+            if adjudication.get("regression_count", 1) != 0:
+                errors.append("$.adjudication.regression_count: an adjudicated rule that "
+                              "regresses on the conflict corpus has not settled the conflict, it "
+                              "has moved it (4.10.1)")
+    else:
+        if len(reps) < 3:
+            errors.append("$.reproductions: fewer than three independent reproductions fails the "
+                          "stability dimension; an adjudicated experience must declare "
+                          "evidence_path=ADJUDICATION_TRACE to use the substitute path (4.5 / 4.10.1)")
+        if adjudication is not None:
+            errors.append("$.adjudication: adjudication evidence without evidence_path="
+                          "ADJUDICATION_TRACE describes nothing — the declared path decides which "
+                          "gate applies (4.10.1)")
+
     created, review = inst.get("created_at", ""), inst.get("review_after", "")
     if created and review and review <= created:
         errors.append("$.review_after: must be later than created_at")
+    return errors
+
+
+def baseline_semantics(inst):
+    """Cross-field rules for the fourth layer (21.3c).
+
+    A Schema can require a receipt_channel to exist; it cannot know that a
+    refusal surface without one turns "refuse the unknown" into "drop the
+    unknown quietly". These checks encode what makes a baseline a floor rather
+    than a document: it serves a declared set, refuses an enumerated set, and
+    has been drilled with the other three layers removed.
+    """
+    errors = []
+    core = inst.get("core_transactions") or []
+    refusals = inst.get("refusal_surface") or []
+    if not core:
+        errors.append("$.core_transactions: a baseline that declares no core transaction "
+                      "cannot answer 'what counts as core business' at the moment it is needed "
+                      "most (21.3c)")
+
+    if refusals and not inst.get("receipt_channel"):
+        errors.append("$.receipt_channel: a refusal surface with no receipt channel is silent "
+                      "data loss wearing a policy's clothes; every refusal must be countable (21.3c)")
+    receipt = inst.get("receipt_channel") or {}
+    if receipt and receipt.get("digest_required") is not True:
+        errors.append("$.receipt_channel.digest_required: a receipt with no input digest cannot "
+                      "be matched back to the request it refused (21.3c)")
+
+    if inst.get("read_only") is not True:
+        errors.append("$.read_only: a writable baseline is a cache, not a floor — promotion, "
+                      "self-healing and memory writes are forbidden during fallback (21.3c)")
+
+    drill = inst.get("drill") or {}
+    if not drill.get("passed_at"):
+        errors.append("$.drill.passed_at: an undrilled baseline is a hypothesis; the drill with "
+                      "network and memory store both blocked is the only evidence it runs (21.3c)")
+    if drill.get("case_count") != len(core):
+        errors.append("$.drill.case_count: the drill must cover every declared core transaction; "
+                      "an uncovered transaction is unknown exactly where it matters (21.3c)")
+
+    issued, review = inst.get("issued_at", ""), inst.get("review_after", "")
+    if issued and review and review <= issued:
+        errors.append("$.review_after: must be later than issued_at")
     return errors
 
 
@@ -394,7 +467,7 @@ def idempotency_semantics(inst):
 
 def classify(inst):
     """Route a JSON object to the right schema: NTP, IOP kind, conversion, experience,
-    PAW bundle, or promotion bundle."""
+    PAW bundle, promotion bundle, or baseline bundle."""
     if "ntp_version" in inst:
         return "ntp", None
     if CONVERSION_MARKER in inst:
@@ -405,6 +478,8 @@ def classify(inst):
         return "paw", None
     if PROMOTION_MARKER in inst:
         return "promotion", None
+    if BASELINE_MARKER in inst:
+        return "baseline", None
     for kind, marker in IOP_MARKERS:
         if marker in inst:
             return "iop", kind
@@ -537,6 +612,7 @@ def main():
     experience_validator = Validator(json.loads(DEFAULT_EXPERIENCE_SCHEMA.read_text(encoding="utf-8")))
     paw_validator = Validator(json.loads(DEFAULT_PAW_SCHEMA.read_text(encoding="utf-8")))
     promotion_validator = Validator(json.loads(DEFAULT_PROMOTION_SCHEMA.read_text(encoding="utf-8")))
+    baseline_validator = Validator(json.loads(DEFAULT_BASELINE_SCHEMA.read_text(encoding="utf-8")))
     failures = 0
     total = 0
     digests = 0
@@ -559,6 +635,7 @@ def main():
                 if ("ntp_version" in raw or CONVERSION_MARKER in raw
                         or EXPERIENCE_MARKER in raw
                         or PAW_MARKER in raw or PROMOTION_MARKER in raw
+                        or BASELINE_MARKER in raw
                         or any(m in raw for _, m in IOP_MARKERS)):
                     failures += 1
                     print(f"[FAIL] {p.name} block#{i}: invalid JSON: {e}")
@@ -578,6 +655,8 @@ def main():
                 target = paw_validator
             elif kind == "promotion":
                 target = promotion_validator
+            elif kind == "baseline":
+                target = baseline_validator
             else:
                 target = iop_validators[sub]
             errors = target.validate(inst)
@@ -589,6 +668,8 @@ def main():
                 errors += paw_semantics(inst)
             elif kind == "promotion":
                 errors += promotion_semantics(inst)
+            elif kind == "baseline":
+                errors += baseline_semantics(inst)
             elif kind == "ntp":
                 errors += idempotency_semantics(inst)
             if errors:
