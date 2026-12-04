@@ -520,6 +520,10 @@ flowchart LR
 - **【MUST NOT】** reuse an existing verdict on a tag collision. `collision_policy` allows only `MISS_ON_COLLISION` — a collision counts as a miss and re-enters the full search.
 - **【MUST】** include at least three elements in the cache key: the tag, the `extractor_id` version, and the rule-base version. A change in any of them invalidates the whole cache.
 - **【MUST】** let a cache entry inherit the `review_after` of its source experience; when that experience retires, the derived entries must be cleared in cascade (aligned with the degradation linkage in 24.3 and the right to be forgotten in 24.4).
+- **【MUST】** additionally include `baseline_digest` in the cache key — the canonical digest of the baseline bundle's `core_transactions` (see 21.3c). On a baseline rollover, **only a change in `baseline_digest` triggers cascade invalidation**; re-signing, changing the owner, or bumping `issued_at` without changing the core set is not an invalidation condition.
+
+The reason matches the previous clause but is easier to miss: the baseline bundle of 21.3c is the offline subset of rules, and letting cache keep answers keyed on the old baseline means answering a new world with the old floor. A content digest, not `bundle_id` or a version number, is used because a rollover often only re-signs or re-dates the bundle — invalidating on the ID would turn every re-sign into a pointless full cache flush, while invalidating on content clears only when the set of core transactions genuinely changes. This is the same criterion as the previous clause applied to a second component: **cache follows semantics, not labels.**
+
 
 The third rule is the real incident source: **a rule base updated while the cache stays warm answers the new world with the old rule's verdict.** Nothing errors, nothing alerts; "we changed the rule and it did not take effect" simply becomes an unsolved case.
 
@@ -662,6 +666,22 @@ The two kinds of evidence do not prove the same thing, which is why the substitu
 
 - **【MUST NOT】** Use the adjudication path to promote a ghost conflict. A ghost conflict is fixed by repairing the signature (see the opening of this section); sending it to adjudication uses a rule to cover a modelling defect.
 - **【MUST】** A promotion bundle on the substitute path declares `evidence_path` = `ADJUDICATION_TRACE` and carries an `adjudication` object; without that declaration the bundle is treated as `REPRODUCTION` and still needs three independent reproductions.
+
+#### 4.10.2 Meta-criteria for evidence paths: what each value proves
+
+> `evidence_path` has two values today, and a third — `CORPUS_REPLAY` (batch replay) — will eventually appear; semantically it sits between reproduction and adjudication. If extension is done by merely "adding a value to the enum", the gate becomes decorative. The right move is to write the **meta-criterion each value must satisfy** first, so extension is constrained by criteria rather than by an enumeration table. This clause does not pre-add an unimplemented value — what is reserved is the rule, not an empty drawer.
+
+- **【MUST】** every `evidence_path` value is registered in the enum of `schemas/promotion-1.0.schema.json` and declared in this specification with three things: ① what it proves (the question its evidence answers); ② which default criterion it relaxes; ③ its **irreplaceable evidence** (if that evidence fails, the path is unavailable). Missing any one is an undefined path and the gate rejects the bundle.
+
+| Value | What it proves | Default criterion relaxed | Irreplaceable evidence |
+|---|---|---|---|
+| `REPRODUCTION` | observed independently several times under the same signature | none (default path; `stability_reps` ≥ 3 is not relaxed) | ≥3 independent reproductions with agreeing conclusions |
+| `ADJUDICATION_TRACE` | it errs nowhere in the corpus it is meant to govern | reproduction count 3→1 (an adjudication happens once) | full `conflict_corpus` coverage + zero regressions + replayable trace |
+| `CORPUS_REPLAY` (reserved, unimplemented) | a batch of historical traces yields unchanged verdicts under the rule | independence of reproductions (traces are historical) | corpus-size floor + replay-agreement threshold + version lock |
+
+- **【MUST NOT】** pre-write `CORPUS_REPLAY` into the enum before its implementation in the name of "forward compatibility". A value that can be used but has no criterion is more dangerous than no such path at all — someone will use it.
+- **【MUST】** a new value lands together with its semantic interceptor and negative fixture; an enum-only extension with no interceptor is rejected (aligned with the treatment of `DECISION` in 4.7).
+
 
 A bundle on the substitute path — one reproduction, because the adjudication happened once:
 
@@ -1337,6 +1357,25 @@ The count of "no" answers sets the grade; **an unanswerable question counts as "
 
 > **Why these three**: they are the three independent dimensions of a consequence — **reversibility** (can it be taken back), **boundedness** (if not, how much can it damage), and **boundary crossing** (is the damage to something you own). None implies another, so none can stand in for another; and precisely because they are independent, the count of "no" answers is a meaningful ordering.
 
+#### 9.2c Two D-grade axes: content classification and consequence grading
+
+> The book has 110 D-grade references (measured: `tools/audit_dgrade.py`, 84 structural / 18 narrative / 8 active verdicts). Chapter 3 grades by **content type** (type system = D0, business code = D2, comments = D3); 9.2b grades by **consequence shape**. These are two orthogonal axes, not two versions of one axis. Without clarification, the same thing gets different grades in two places and the reader concludes the specification contradicts itself.
+
+| Axis | Criterion | When used | Stability |
+|---|---|---|---|
+| **Content axis** (Chapter 3) | the target is type system / skeleton logic / surface logic / intent expression | build-time default grading, primitive definition table | stable, fixed by object type |
+| **Consequence axis** (9.2b three questions) | reversibility / boundedness / boundary crossing | run-time grading of a specific change | varies with concrete context |
+
+- **【MUST】** the content axis gives a **default grade** and the consequence axis applies an **upward correction**: the final grade is the higher of the two. Disagreement between the axes is not an error but information — it says a superficially surface-level content is heavier in consequence on this particular system.
+- **【MUST】** disagreement is recorded: content-axis grade, consequence-axis grade, the reason for taking the higher and the evidence reference. Silent upward correction is forbidden, since "take the higher" would decay into a lazy "always pick the strictest".
+- **【MUST NOT】** apply 9.2's authorisation action straight from the content axis without passing the consequence axis; "configuration is D2, so L1 review" ignores that some configuration (rate-limit parameters) affects global availability and is hard to roll back within seconds, making its real consequence D1.
+- **【MUST】** D-grade annotations in historical audit records, the table of contents and tables are **legacy content-axis references**: they are not recomputed under 9.2b and not retroactively edited — they are records of the wording at the time, and rewriting them corrupts the audit. Recomputation targets run-time verdicts on specific changes only.
+
+> A real divergence: Chapter 5.5 records "rate-limit parameters" as D1 configuration. On the content axis configuration is D2 (surface logic); on the consequence axis rate limiting can affect global availability and is hard to roll back within seconds, so D1 holds. Taking D1 is correct here, but the reason must be written as "upward correction on the consequence axis", not "configuration is simply D1" — the latter would make readers think Chapter 3's taxonomy is wrong.
+
+The recomputation list is produced by `tools/audit_dgrade.py`, which lists active verdict lines for human checking. It is an auditor, not a gate, because editing legacy content-axis annotations is itself forbidden by this clause — automating that would only manufacture damage.
+
+
 ### 9.3 Dual-layer confirmation interaction
 
 - **Judgment layer**: presents the AI's intent, diff, rationale, and verification conclusion for human judgment.
@@ -1531,6 +1570,8 @@ When confidence reaches **99%**, enter grey release rather than waiting for 100%
 | Verdict-drift events | same input receiving different verdicts under different load / total decisions | = 0 (red line; 4.9) |
 | Policy-switch frequency | adaptive budget switches / unit time | observation item; a high value indicates missing hysteresis |
 | Weight coverage | requests ranked by micro-weights / all Cerebellum requests | observation item; acceptable only while missed candidates stay at zero |
+
+> **【MUST】 Boundary between this section's KPIs and the reverse metrics**: the four reverse metrics of 9.4 (authorisation decision latency / consecutive-approval rate / review-rejection rate / per-person daily count) are defined in 9.4 and their use is constrained in 9.5; they are **not part of this section's KPIs and must not be merged into this table**. The two kinds of number are opposite in nature: this table measures **system correctness** (red lines such as missed candidates and silent failures), while reverse metrics measure **whether the authorisation flow is turning a person into a mechanical clicker**. Placing them side by side invites the reader to apply the KPI intuition of "higher is better / lower is better" to reverse metrics — yet a high consecutive-approval rate is precisely a warning sign, not an optimisation target. No implementation may co-display the two on one dashboard, combine them into one score, or alarm them with a single threshold.
 
 ### 12.2 Anti-pattern list (explicit "don'ts")
 
@@ -2112,6 +2153,7 @@ Four metrics are accounted separately for the fallback state: time in fallback, 
 {
   "baseline_version": "1.0",
   "bundle_id": "base-core-2026-12",
+  "baseline_digest": "sha256:eb625f5b85e52a7a1a1d3e840a4b17618111b33f57f1517a7712cb7413b2df4d",
   "issued_at": "2026-12-01",
   "read_only": true,
   "signature": {
@@ -3652,6 +3694,8 @@ flowchart LR
 | Semantic extreme tag | A fingerprint built for equivalence rather than tamper detection: synonymous inputs share it, irrelevant differences do not move it | Original (conceptual distinction) | 4.8 | Semantic Extreme Tag |
 | Two-stage cache | A probabilistic pre-filter followed by an exact comparison | Adopted (Bloom filter idea) + adapted here | 4.8 | Two-Stage Cache |
 | Quenching | Hardening an experience into a rule after N independent reproductions, regression, and a canary window | Adopted (heat-treatment metaphor) + defined here | 4.9 · `schemas/promotion-1.0.schema.json` | Quenching |
+| Token-per-decision ratio | average tokens consumed per decision, denominator = all landed decisions (including locally decided and cache-hit reuse); see 12.1, must not be narrowed to Main-Brain calls or cache misses only | Original (metric contract) | Chapter 12.1 - `schemas/concept-consistency.json` | Token-per-decision ratio |
+| Cerebellum interception rate | locally decided / all decisions, all decisions include cache-hit reuse; symmetric with the token-per-decision ratio | Original (metric contract) | Chapter 12.1 - `schemas/concept-consistency.json` | Cerebellum interception rate |
 | Verdict drift | The same input yielding different verdicts under different load or at different times; a red line here | Original (failure mode) | 4.9 · 12.1 | Verdict Drift |
 | Process memory | Decomposition skeletons, retrieval paths and negative knowledge distilled from Main Brain assistance, recorded in six kinds | Original (memory classification) | 6.5 | Process Memory |
 | Zombie instinct | A rule still executing after its review horizon or after failing, with silent and unnoticed errors | Original (failure mode) | 6.6 · 12.2 | Zombie Instinct |

@@ -130,7 +130,7 @@
 <div class="layout">
 <aside>
   <div class="brand">AI Native Engineering</div>
-  <h1>ANE 规范 v0.15.0</h1>
+  <h1>ANE 规范 v0.16.0</h1>
   <div class="ver">AI 原生软件生命体工程范式 · 创建人 冯磊 · 正式发布版</div>
   <nav>
     <div class="grp">总纲</div>
@@ -602,6 +602,8 @@ flowchart LR
   <div class="callout warn"><span class="lbl">规范性等级</span><b>【禁止】</b> 极标记碰撞时复用已有结论。<code>collision_policy</code> 只允许 <code>MISS_ON_COLLISION</code>——碰撞即当未命中，重新走全量搜索。</div>
   <div class="callout warn"><span class="lbl">规范性等级</span><b>【必须】</b> 缓存键至少包含三要素：极标记、<code>extractor_id</code> 版本、规则库版本。任一版本变化，全量缓存失效。</div>
   <div class="callout warn"><span class="lbl">规范性等级</span><b>【必须】</b> 缓存条目继承其来源经验的 <code>review_after</code>；经验退役时，由它派生的缓存条目必须级联清除（对齐 24.3 降级联动与 24.4 遗忘权）。</div>
+  <div class="callout warn"><span class="lbl">规范性等级</span><b>【必须】</b> 缓存键须额外纳入 <code>baseline_digest</code>——基线包 <code>core_transactions</code> 的规范化摘要（见 21.3c）。基线换代时，<b>只有 <code>baseline_digest</code> 变化才触发级联失效</b>；仅换签名、换 owner、换 <code>issued_at</code> 而核心事务集合未变，不构成失效条件。</div>
+  <p>新增第四条的理由与第三条同源，但更容易被漏掉：21.3c 的基线包是断网兜底的规则子集，它变了却让缓存继续用旧基线的答案，等于"用旧兜底回答新世界"。之所以用<b>内容摘要</b>而非 <code>bundle_id</code> 或版本号，是因为基线换代常常只换签名或日期——按 ID 失效会把每次重签都变成一次全量缓存清空，代价高且无意义；按内容摘要失效则只在真正改变"哪些事务属于核心"时才清。这与第三条"规则库版本变化即失效"是同一条判据在两个组件上的投影：<b>缓存跟着语义走，不跟着标签走。</b></p>
   <p>第三条是本节真实的事故源：<strong>规则库更新而缓存未失效，等于用旧规则的答案回答新规则的世界。</strong>这种错误不会报错、不会告警，只会让"改了规则却没生效"变成一桩悬案。</p>
   <div class="callout"><span class="lbl">First Fit 与 Best Fit</span>First Fit 是<strong>快筛</strong>（找到第一个满足约束的槽位即止），Best Fit 是<strong>精调</strong>（在候选集内按代价模型选最优）。二者的选择本身是一个 D2/D3 决策，见 4.9——但它选择的是"用多少预算搜索"，不是"得出什么结论"。</div>
 
@@ -718,6 +720,19 @@ flowchart TB
   <p>两次证据证的不是同一件事，这才是替代成立的理由：三次复现证明"这条经验被反复观察到"，分歧语料全覆盖证明"这条经验在它该管的地方都不出错"。裁决型经验本来就不是从多次观测里长出来的，它是从一次明确的边界划分里长出来的——要求它再被观测三次，等于要求它变成另一种经验。</p>
   <div class="callout warn"><span class="lbl">规范性等级</span><b>【禁止】</b> 以裁决型路径升格幽灵冲突。幽灵冲突的正确处置是修签名（见本节开头）；把它送进裁决，等于用规则覆盖一个建模缺陷。</div>
   <div class="callout warn"><span class="lbl">规范性等级</span><b>【必须】</b> 走替代路径的升格包须声明 <code>evidence_path</code> = <code>ADJUDICATION_TRACE</code> 并附 <code>adjudication</code> 对象；未声明者一律按 <code>REPRODUCTION</code> 处理，仍须满足三次独立复现。</div>
+  <h4>4.10.2 证据路径的元判据：每个取值证明什么</h4>
+  <div class="callout quote"><code>evidence_path</code> 目前有两个取值，<code>CORPUS_REPLAY</code>（批量回放）迟早会作为第三个出现——它在语义上介于复现与裁决之间。若在扩展时只是"往枚举里加一个值"，闸门就形同虚设。正确的做法是先把<b>每个取值必须证明什么</b>写成元判据，让扩展受判据约束，而不是受枚举表约束。本条不预先加入未实现的值——预留的是规则，不是空抽屉。</div>
+  <div class="callout warn"><span class="lbl">规范性等级</span><b>【必须】</b> 每个 <code>evidence_path</code> 取值须在 <code>schemas/promotion-1.0.schema.json</code> 的枚举中登记，并在本规范中声明三件事：① 它证明什么（其证据回答的问题）；② 它放宽了哪一项默认判据；③ 它的<b>不可替代证据</b>（若该证据不成立，此路径即不可用）。三者缺一，视为未定义路径，门禁拒收。</div>
+  <div class="tw"><table>
+    <thead><tr><th>取值</th><th>证明什么</th><th>放宽的默认判据</th><th>不可替代证据</th></tr></thead>
+    <tbody>
+      <tr><td><code>REPRODUCTION</code></td><td>同一签名下被独立观察到多次</td><td>无（默认路径，<code>stability_reps</code> ≥ 3 不放宽）</td><td>≥3 次独立复现且结论一致</td></tr>
+      <tr><td><code>ADJUDICATION_TRACE</code></td><td>在它该管的全部语料上都不出错</td><td>复现次数 3→1（裁决只发生一次）</td><td><code>conflict_corpus</code> 全覆盖 + 回归数为 0 + 轨迹可重放</td></tr>
+      <tr><td><code>CORPUS_REPLAY</code>（预留，未实现）</td><td>一批历史轨迹在同一规则下重放结论不变</td><td>复现的"独立性"（轨迹已是历史的）</td><td>语料规模下限 + 重放一致率阈值 + 版本锁定</td></tr>
+    </tbody>
+  </table></div>
+  <div class="callout warn"><span class="lbl">规范性等级</span><b>【禁止】</b> 在实现缺位时预先把 <code>CORPUS_REPLAY</code> 写入枚举以求"向前兼容"。未定义证明对象、放宽项与不可替代证据的取值，一旦被写入，就会有人用它——一个能被使用却没有判据的路径，比没有这条路径更危险。</div>
+  <div class="callout warn"><span class="lbl">规范性等级</span><b>【必须】</b> 新增取值必须与对应的语义拦截器、负向用例同批落地；只有枚举、没有拦截器的扩展一律拒收（对齐 4.7 对 <code>DECISION</code> 的处理）。</div>
   <p>一份走替代路径的升格包（<code>reproductions</code> 只有一条，因为裁决只发生一次）：</p>
   <pre><code>{
   "promotion_version": "1.0",
@@ -1281,6 +1296,21 @@ flowchart TD
   <div class="callout warn"><span class="lbl">规范性等级</span><b>【禁止】</b> 以历史成功率、变更频次、团队熟练度作为定级输入。这三者能证明"过去没出事"，不能改变"这一次出事的后果形状"——9.4 已禁止它们影响授权级别，此处一并禁止它们影响定级。</div>
   <div class="callout warn"><span class="lbl">规范性等级</span><b>【必须】</b> "用一个数字界定"须给出上界与推导过程；只给形容词（如"影响较小"）即判无界。</div>
   <div class="callout quote"><b>三问为什么是这三问</b>：它们分别对应后果的三个独立维度——<b>可逆性</b>（能不能收回）、<b>有界性</b>（收不回时最多伤到多少）、<b>越界性</b>（伤到的是不是自己的东西）。三条互不蕴含，所以不能拿一条替代另一条；也正因为互不蕴含，"否"的个数才是一个有意义的序。</div>
+  <h4>9.2c 两个 D 级轴：内容分类与后果定级</h4>
+  <div class="callout quote">全书有 110 处 D 级引用（实测：<code>tools/audit_dgrade.py</code>，84 结构性引用 / 18 叙述 / 8 活跃判定）。第三章按<b>内容类型</b>分级（类型系统=D0、业务代码=D2、注释=D3），9.2b 按<b>后果形状</b>定级。这是两条正交的轴，不是同一条轴上的两个版本。若不加澄清，同一件事会被两处判出不同级别，而读者会以为规范自相矛盾。</div>
+  <div class="tw"><table>
+    <thead><tr><th>轴</th><th>判据</th><th>何时使用</th><th>稳定性</th></tr></thead>
+    <tbody>
+      <tr><td><b>内容轴</b>（第三章）</td><td>作用对象是类型系统 / 骨架逻辑 / 表层逻辑 / 意图表达</td><td>构建期的静态默认分级、原语定义表</td><td>稳定，随对象类型固定</td></tr>
+      <tr><td><b>后果轴</b>（9.2b 三问）</td><td>可逆性 / 有界性 / 越界性</td><td>运行期对具体变更定级</td><td>随具体上下文变化</td></tr>
+    </tbody>
+  </table></div>
+  <div class="callout warn"><span class="lbl">规范性等级</span><b>【必须】</b> 内容轴给出<b>默认级</b>，后果轴在其上做<b>就高校正</b>：最终级别 = 两轴中的较高者。两轴不一致时不是错误，而是信息——说明一个看似表层的内容在这台具体系统上后果更重。</div>
+  <div class="callout warn"><span class="lbl">规范性等级</span><b>【必须】</b> 两轴不一致时须留痕：记录内容轴级别、后果轴级别、取高的理由与证据引用。禁止静默就高而不写理由，否则"就高"会退化成"永远选最严"的懒政。</div>
+  <div class="callout warn"><span class="lbl">规范性等级</span><b>【禁止】</b> 按内容轴直接套用 9.2 的授权动作而不过后果轴；"配置是 D2 所以 L1 复核"忽略了某些配置（如限频参数）可影响全局稳定性，其实质后果达到 D1。</div>
+  <div class="callout warn"><span class="lbl">规范性等级</span><b>【必须】</b> 历史审计记录、目录、表格中的 D 级标注为 <b>legacy 内容轴引用</b>，不按 9.2b 复算、不追改——它们是当时的口径记录，改写会让审计失真。复算只针对运行期的具体变更判定。</div>
+  <div class="callout quote">一个真实的分歧例：第 5.5 章把"限频参数"记为 D1 级配置。按内容轴，配置属 D2（表层逻辑）；按后果轴，限频可影响全局可用性且难秒级回滚，判 D1 成立。此处最终级取 D1 是对的，但理由必须写成"按后果轴就高"，而非"配置本来就是 D1"——后者会让读者误以为第三章的分类错了。</div>
+  <p>复算清单由 <code>tools/audit_dgrade.py</code> 生成，列出活跃判定行供人工核对；该工具是审计器而非门禁，因为"改了内容轴的历史标注"本身就是被本节禁止的动作，自动化只会制造破坏。</p>
 
   <h3>双层确认交互与协同时序</h3>
   <div class="grid g2">
@@ -1454,6 +1484,7 @@ flowchart TB
       <tr><td>僵尸规则占比</td><td>超过复审期未复审或 owner 为空的规则 / 在用规则总数</td><td>= 0（红线）</td></tr>
     </tbody>
   </table></div>
+  <div class="callout must"><b>【必须】本节 KPI 与反向指标的边界</b>：9.4 的四项反向指标（授权决策耗时 / 连续同意率 / 复核否决率 / 单人单日次数）定义见 9.4、用途限制见 9.5，<b>不属于本节 KPI，不得并入本表</b>。两类数字的性质相反：本表度量的是<b>系统正确性</b>（漏召回数、静默失败数等红线），反向指标度量的是<b>授权流程是否在把人变成机械点击器</b>。把它们并列进同一张表，读者会按"越高越好 / 越低越好"的 KPI 直觉去读反向指标——而"连续同意率高"恰恰是要警惕的信号，不是要优化的目标。任何实现不得在度量看板上把两者混排、合并计分或用同一阈值告警。</div>
   <h3>反模式清单（明确的"不要"）</h3>
   <div class="tw"><table>
     <thead><tr><th>反模式</th><th>危害</th><th>正确做法</th></tr></thead>
@@ -1507,6 +1538,14 @@ flowchart TB
     </tbody>
   </table></div>
   <div class="callout quote"><span class="lbl">选择准则</span>能用小脑就不用大脑；能同步就不异步（自愈/生产变更除外，须走可审计异步事件链）；能流式就流式（流式内容不视为已验证结论）；凡有副作用必显式携带授权凭证与溯源标识。</div>
+  <h3>13.3 交互模式选择准则</h3>
+  <ul>
+    <li><b>能用小脑就不用大脑</b>：链式/路由优先，规划/反思仅在 D2/D3 启用。</li>
+    <li><b>能同步就不异步</b>：异步仅用于长任务；但涉及自愈与生产变更必须走可审计的异步事件链。</li>
+    <li><b>能流式就流式</b>：面向人的输出优先流式，降低感知延迟，但流式内容不视为已验证结论。</li>
+    <li><b>凡有副作用必显式</b>：所有工具调用、状态写入，必须携带授权凭证与溯源标识。</li>
+  </ul>
+
   <h3>13.4 双折叠协同模式（Dual-Fold Collaboration）</h3>
   <div class="callout quote"><span class="lbl">对应公理五、六</span>是 9.3"双层确认交互"在人机界面上的强制范式化：界定"机器如何把判断呈现给人、人如何把意志回写给机器"的标准结构。人机协同界面必须呈现为两个语义隔离的折叠面，禁止把认知与授权混排于同一层。</div>
   <div class="grid g2">
@@ -1937,6 +1976,7 @@ flowchart TB
   <pre><code>{
   "baseline_version": "1.0",
   "bundle_id": "base-core-2026-12",
+  "baseline_digest": "sha256:eb625f5b85e52a7a1a1d3e840a4b17618111b33f57f1517a7712cb7413b2df4d",
   "issued_at": "2026-12-01",
   "read_only": true,
   "signature": {

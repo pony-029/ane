@@ -68,6 +68,10 @@
       },
       "description": "An unsigned baseline is a suggestion. The gate rejects a manifest with no signature."
     },
+    "baseline_digest": {
+      "allOf": [{ "$ref": "#/$defs/sha256Digest" }],
+      "description": "ANS-1 canonical digest of core_transactions. Cache entries keyed on this value are invalidated only when the CORE SET changes, not when the bundle is merely re-signed or re-issued (4.8 fourth invalidation condition + 21.3c)."
+    },
     "core_transactions": {
       "type": "array",
       "minItems": 1,

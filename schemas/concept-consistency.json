@@ -1,0 +1,46 @@
+{
+  "version": "1.0",
+  "note": "Controlled vocabulary for quantified concepts whose wording drifts across chapters. A concept carries one canonical definition plus forbidden narrowings. G8 already guarantees MD/HTML parity within a track; this register guarantees that the SAME concept means the same thing across DIFFERENT chapters and languages. A forbidden variant present anywhere fails the gate.",
+  "concepts": [
+    {
+      "id": "token_per_decision",
+      "term": "Token/决策比",
+      "term_en": "Token-per-decision ratio",
+      "canonical": "平均每次决策消耗 Token（分母为全部落地决策，含小脑本地裁决与缓存命中复用）",
+      "canonical_en": "average tokens consumed per decision (denominator = all landed decisions, including locally decided and cache-hit reuse)",
+      "definition_ref": "12.1",
+      "forbidden": [
+        {
+          "pattern": "每[次个]大脑(调用|请求)[^。；]{0,12}(消耗|花费).{0,4}Token",
+          "reason": "分母被偷换为仅大脑调用；小脑与缓存命中的零成本决策被排除，比值虚高且与 80% 决策零 Token 矛盾"
+        },
+        {
+          "pattern": "未命中缓存[^。；]{0,12}(每次|每个)决策[^。；]{0,6}Token",
+          "reason": "分母被偷换为仅缓存未命中；命中复用的成本被排除，与 4.8 缓存语义冲突"
+        },
+        {
+          "pattern": "tokens? per (Main Brain|LLM) (call|request)",
+          "reason": "英文轨把分母窄化为仅大脑/大模型调用，与中文轨口径不一致"
+        }
+      ],
+      "canonical_key": "全部落地决策",
+      "canonical_key_en": "all landed decisions"
+    },
+    {
+      "id": "cerebellum_interception",
+      "term": "小脑拦截率",
+      "term_en": "Cerebellum interception rate",
+      "canonical": "本地裁决决策数 / 总决策数（总决策数含缓存命中复用）",
+      "canonical_en": "locally decided / all decisions (all decisions include cache-hit reuse)",
+      "definition_ref": "12.1",
+      "forbidden": [
+        {
+          "pattern": "小脑拦截率[^。；]{0,20}(不含|排除)缓存",
+          "reason": "缓存命中被排除出分母，与 Token/决策比口径不对称，两个 KPI 无法对照"
+        }
+      ],
+      "canonical_key": "总决策数含缓存命中复用",
+      "canonical_key_en": "all decisions include cache-hit reuse"
+    }
+  ]
+}

@@ -377,6 +377,13 @@ def mutate_baseline_undrilled(sandbox):
     _replace_marked(sandbox, '"baseline_version"', change)
 
 
+def mutate_baseline_digest_mismatch(sandbox):
+    """A forged baseline_digest: cache would clear on the wrong signal (4.8)."""
+    def change(obj):
+        obj["baseline_digest"] = "sha256:" + "0" * 64
+    _replace_marked(sandbox, '"baseline_version"', change)
+
+
 def mutate_structure_gap(sandbox):
     """A section added to Markdown only; it carries no normative marker, so G8 cannot see it."""
     path = sandbox / ZH_FORMAL_MD
@@ -412,12 +419,53 @@ def mutate_markup_leak(sandbox):
                     encoding="utf-8")
 
 
+def mutate_clearing_invalid(sandbox):
+    """A gap leaves `pairs` for `cleared` with no reason: a false clean state."""
+    path = sandbox / "schemas" / "structure-baseline.json"
+    reg = json.loads(path.read_text(encoding="utf-8"))
+    track = ZH_FORMAL_MD
+    title = sorted(reg["pairs"][track])[0]
+    reg["pairs"][track].remove(title)
+    reg.setdefault("cleared", {}).setdefault(track, []).append(
+        {"title": title, "method": "equivalent", "reason": "", "round": "v0.16.0"})
+    path.write_text(json.dumps(reg, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
+def mutate_concept_drift(sandbox):
+    """A chapter narrows the cost denominator to Main-Brain calls only."""
+    path = sandbox / ZH_FORMAL_MD
+    text = path.read_text(encoding="utf-8")
+    path.write_text(text + "\n注：每次大脑调用消耗 Token 约 800。\n", encoding="utf-8")
+
+
+def mutate_concept_undefined(sandbox):
+    """The denominator clause is deleted from a glossary definition."""
+    path = sandbox / ZH_FORMAL_MD
+    text = path.read_text(encoding="utf-8")
+    old = "分母为全部落地决策（含小脑本地裁决与缓存命中复用）"
+    assert old in text, "canonical key not found"
+    path.write_text(text.replace(old, "分母按需计", 1), encoding="utf-8")
+    # Also remove the zh key from the other MD tracks so no track keeps it.
+    for name in (ZH_DEBUG_MD, "ANE-Specification-AI-Native-Engineering-Paradigm.md"):
+        p = sandbox / name
+        if not p.exists():  # DEBUG track is gitignored in CI clones
+            continue
+        t = p.read_text(encoding="utf-8")
+        t = t.replace(old, "分母按需计", 1).replace("all landed decisions", "per call", 1)
+        p.write_text(t, encoding="utf-8")
+    en = sandbox / "schemas" / "concept-consistency.json"
+    reg = json.loads(en.read_text(encoding="utf-8"))
+    reg["concepts"][0].pop("canonical_key_en", None)
+    en.write_text(json.dumps(reg, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
 # id -> gate command (relative to sandbox/tools), expected rc, must-appear evidence
 GATE_COMMANDS = {
     "payload": ["validate_ntp.py"],
     "terms": ["validate_ntp.py", "terms"],
     "dualformat": ["check_dual_format.py"],
     "whitelist": ["check_term_whitelist.py"],
+    "concept": ["check_concept_consistency.py"],
     "evidence_flow": ["../tests/test_evidence_flow.py"],
 }
 
@@ -647,6 +695,13 @@ CASES = [
         "mutate": mutate_baseline_undrilled,
     },
     {
+        "id": "baseline_digest_mismatch",
+        "description": "baseline_digest 与 core_transactions 不符，缓存会在错误信号上失效，必须被拒",
+        "gate": "payload", "expect": 1,
+        "evidence": "must be the ANS-1 digest of core_transactions",
+        "mutate": mutate_baseline_digest_mismatch,
+    },
+    {
         "id": "structure_stale",
         "description": "已登记的缺口被修好后未从台账移除，棘轮必须只许变短，不许腐烂",
         "gate": "dualformat", "expect": 1,
@@ -666,5 +721,26 @@ CASES = [
         "gate": "dualformat", "expect": 1,
         "evidence": "[SECTION-GAP] 99.9 SelfTestStructureGap2026",
         "mutate": mutate_structure_gap,
+    },
+    {
+        "id": "clearing_invalid",
+        "description": "缺口离开 pairs 进入 cleared 却无理由，假清洁状态必须被拒",
+        "gate": "dualformat", "expect": 1,
+        "evidence": "[CLEARING-INVALID]",
+        "mutate": mutate_clearing_invalid,
+    },
+    {
+        "id": "concept_drift",
+        "description": "某章把 Token/决策比的分母窄化为仅大脑调用，跨章口径漂移必须被概念门禁拦截",
+        "gate": "concept", "expect": 1,
+        "evidence": "[CONCEPT-DRIFT]",
+        "mutate": mutate_concept_drift,
+    },
+    {
+        "id": "concept_undefined",
+        "description": "术语表删除口径短语后定义失效，概念门禁必须报未定义而非静默通过",
+        "gate": "concept", "expect": 1,
+        "evidence": "[CONCEPT-UNDEFINED]",
+        "mutate": mutate_concept_undefined,
     },
 ]

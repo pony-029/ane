@@ -10,9 +10,10 @@ handled by the underlying tools as a skip, so this runs unchanged in a CI clone.
 Gates:
   1. payload    — schemas + ANS-1 digest reproducibility (NTP / IOP / conversion)
   2. terms      — banned wording across all tracks and READMEs
-  3. dualformat — G8 clause-level MD/HTML consistency
+  3. dualformat — G8 clause-level MD/HTML consistency + structure ratchet
   4. whitelist  — no undefined technical token in normative clauses
-  5. selftest   — negative fixtures behave as expected (opt-in via --self-test)
+  5. concept    — cross-chapter concept consistency (one concept, one meaning)
+  6. selftest   — negative fixtures behave as expected (opt-in via --self-test)
 
 Usage:
   python tools/check_all.py            # run the four standing gates
@@ -40,6 +41,7 @@ GATES = [
     ("terms", "validate_ntp.py", "main", "措辞禁令"),
     ("dualformat", "check_dual_format.py", "main", "G8 双格式一致"),
     ("whitelist", "check_term_whitelist.py", "main", "术语白名单"),
+    ("concept", "check_concept_consistency.py", "main", "跨章节概念一致性"),
 ]
 SELFTEST = ("selftest", "../tests/run_self_test.py", "main", "负向测试自检")
 ALL_GATES = GATES + [SELFTEST]

@@ -256,18 +256,44 @@ def check_pair(md_path, html_path, verbose, registry=None):
         print(f"  [MARKUP-LEAK] {leak}")
 
     # ---- structure ratchet ----
+    # A gap is either still open (pairs), or deliberately settled with a recorded
+    # reason (cleared). Settling must never be an unmarked deletion: `cleared`
+    # entries carry method/restored|equivalent, a non-trivial reason and the round
+    # that settled them, so a register cannot silently shrink to look clean.
     gaps = missing_sections(md_text, html_text)
     registered = list((registry or {}).get("pairs", {}).get(name, []))
-    new_gaps = [g for g in gaps if g not in registered]
-    cleared = [g for g in registered if g not in gaps]
+    cleared_entries = list((registry or {}).get("cleared", {}).get(name, []))
+    cleared_titles = {e.get("title") for e in cleared_entries if isinstance(e, dict)}
+    new_gaps = [g for g in gaps if g not in registered and g not in cleared_titles]
+    stale = [g for g in registered if g not in gaps]
     print(f"  sections: {len(md_section_titles(md_text))} in MD, "
-          f"{len(gaps)} absent from HTML, {len(registered)} registered")
+          f"{len(gaps)} absent from HTML, {len(registered)} registered, "
+          f"{len(cleared_entries)} settled")
     for title in new_gaps:
         print(f"  [SECTION-GAP] {title}")
-    for title in cleared:
-        print(f"  [SECTION-STALE] {title} (present again — remove it from the register)")
+    for title in stale:
+        print(f"  [SECTION-STALE] {title} (present again — move it from pairs to cleared)")
+    # Clearing ledger integrity: a gap may only leave `pairs` by entering
+    # `cleared` with an auditable reason. Empty/undocumented settlement is a
+    # false clean state and fails the same way as a fresh gap.
+    invalid = []
+    for e in cleared_entries:
+        why = []
+        if not isinstance(e, dict):
+            why.append("not an object")
+        else:
+            if e.get("method") not in ("restored", "equivalent"):
+                why.append("method")
+            if not isinstance(e.get("reason"), str) or len(e["reason"].strip()) < 12:
+                why.append("reason")
+            if not e.get("round"):
+                why.append("round")
+        if why:
+            invalid.append((e, why))
+    for e, why in invalid:
+        print(f"  [CLEARING-INVALID] {str(e)[:60]} -> missing {','.join(why)}")
     return (len(md_only) + len(html_only) + len(f_md_only) + len(f_html_only)
-            + len(new_gaps) + len(cleared) + len(leaks)), len(new_gaps)
+            + len(new_gaps) + len(stale) + len(leaks) + len(invalid)), len(new_gaps)
 
 
 def main():

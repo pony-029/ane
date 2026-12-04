@@ -18,20 +18,20 @@ Three moats: **Cerebellum first** (high-frequency decisions cost zero tokens) ·
 
 ## Current version
 
-**v0.15.0** (2026-12-04) — turning last round's sentences into sentences that can be obeyed.
+**v0.16.0** (2026-12-04) — turning six suggestions into verifiable contracts and gates.
 
-The seventeenth round takes no external proposals. It closes six places where the previous round promised something it had not made possible:
+The eighteenth round completes every next-step suggestion from the previous round. Four of the six were reshaped — following them literally would have produced box-ticking, corrupted history, an empty drawer, or meaningless cache flushes:
 
-- **§4.10.1 Substitute evidence for adjudicated experience.** §4.10 requires a tie-breaking verdict to "re-enter 4.5", and 4.5 requires `stability_reps` ≥ 3 — an adjudication happens once and can never produce three independent reproductions. Two clauses that cite each other and cannot both be satisfied. The substitute is full coverage of the disputed corpus with zero regressions, carried by two new fields (`evidence_path`, `adjudication`), and **a ghost conflict may never use that path**: it is a signature-extraction defect, not a rule conflict.
-- **§9.2b Assigning the D grade: three questions.** The whole document acts on the D grade and never said what makes something D2. Three questions — rollback within seconds, blast radius statable as a number, trust boundary not crossed — set the grade by the count of "no" answers (0→D3, 1→D2, 2→D1, 3→D0). **An unanswerable question counts as "no".**
-- **§9.5 Reverse metrics: slow the system down, never score the people.** §9.4 required four inverse metrics and never said who may read them. They now serve system deceleration only, are forbidden in performance review, are emitted only in aggregate with a floor of 5, have a retention bound, and the person concerned may inspect their own raw records.
-- **§21.3c gains a machine contract.** `schemas/baseline-1.0.schema.json` plus five semantic interceptors (empty core set / refusal without receipt channel / writable / undrilled / drill not covering every core transaction). A missing `drill.passed_at` is treated as having no baseline at all.
-- **§5.5b requires the registry to be persisted.** In-memory only turns the first retry after a restart into a second inference, and every conclusion in that section rests on one question being inferred once.
-- **G8 gains a structure ratchet.** Clause comparison cannot see a section made only of prose and a diagram. Measured: 206 `###` sections in the Markdown, with 30 / 31 / 37 absent from the three HTML tracks (§21.4 had been missing from all three and nobody noticed). The gate now compares section headings and registers existing gaps in `schemas/structure-baseline.json`: **a new gap fails, and a fixed gap that stays registered also fails** — the register may only shrink. §21.4 is restored in all three tracks.
+- **Structure-ratchet clearing discipline**: `structure-baseline.json` gains a `cleared` ledger; a gap leaving `pairs` must carry `method` / `reason` / `round`, and an undocumented deletion fails. Three gaps were genuinely settled this round (13.3 restored from the Markdown source into all three HTML tracks; 19.1 / 26.1 adjudicated as equivalent renders after verifying the HTML card and chapter preamble really carry the content).
+- **§9.2c Two D-grade axes**: Chapter 3 grades by content type (type system = D0, business code = D2); 9.2b grades by consequence shape (three questions). Two orthogonal axes, not two versions of one. The final grade takes the higher of the two and records why; of 110 references, 84 structural ones are declared legacy and left untouched, with `tools/audit_dgrade.py` emitting a review list.
+- **§4.10.2 Evidence-path meta-criteria**: every `evidence_path` value must declare what it proves / what it relaxes / its irreplaceable evidence; missing any one is rejected. The unimplemented `CORPUS_REPLAY` is deliberately NOT added to the enum — reserve the rule, not an empty drawer.
+- **§4.8 Fourth cache-invalidation condition**: the cache key gains `baseline_digest` (the ANS-1 digest of `core_transactions`); a rollover invalidates only when the core set changes — cache follows semantics, not labels. New schema field and digest-tamper interceptor.
+- **§12.1 Reverse-metric isolation**: the four reverse metrics are defined in 9.4 and constrained in 9.5; they are not part of this section's KPIs and must not be merged or co-scored.
+- **Fifth standing gate**: `tools/check_concept_consistency.py` + `schemas/concept-consistency.json` catch cross-chapter meaning drift, a G8 blind spot; the cost metric's denominator is fixed to "all landed decisions (including cache hits)". Negative fixtures: 39.
 
-Supporting work: `promotion-1.0` gains `evidence_path` and `adjudication` while `reproductions.minItems` drops from 3 to 1 (the conditional moves into the semantic layer). Negative fixtures: 35. Clause parity is 285/285, 285/285, 275/275 with field rows at 57/57, 57/57, 44/44, and zero undefined tokens across six tracks. Unified command: `python tools/check_all.py --self-test`.
+Unified command: `python tools/check_all.py --self-test` (5 gates + 39 cases).
 
-The full version evolution and revision discipline are specified in Chapters 34–37 of the specification; the fourteenth 30-round plan (round-level) is in Appendix P of the DEBUG edition.
+The full version evolution and revision discipline are specified in Chapters 34–37 of the specification; the fifteenth 30-round plan (round-level) is in Appendix Q of the DEBUG edition.
 
 ## File manifest
 
@@ -42,10 +42,13 @@ The full version evolution and revision discipline are specified in Chapters 34�
 | `ANE-Specification-AI-Native-Engineering-Paradigm.md` | English authoritative translation (Markdown) |
 | `ANE-Specification-AI-Native-Engineering-Paradigm.html` | English authoritative translation (HTML) |
 | `schemas/iop-1.0.schema.json` | IOP four-payload machine contract (card / envelope / suite / attestation) |
+| `schemas/concept-consistency.json` | Concept contracts: canonical definitions and forbidden variants for quantified concepts |
 | `schemas/baseline-1.0.schema.json` | Baseline bundle contract: core set / refusal surface / receipt channel / signature / drill |
 | `schemas/structure-baseline.json` | Structural-debt register: registered section gaps, may only shrink |
 | `schemas/banned-terms.json` | Banned-term manifest (slogans / product names / project names / process traces) |
-| `tools/check_dual_format.py` | G8 gate: clause-level, field-row and section-structure parity |
+| `tools/check_dual_format.py` | G8 gate: clause, field-row and structure ratchet (with clearing ledger) |
+| `tools/check_concept_consistency.py` | Concept gate: cross-chapter drift + definition survival |
+| `tools/audit_dgrade.py` | D-grade auditor: 110-reference classification + active-verdict review list (not a gate) |
 | `schemas/conversion-1.0.schema.json` | Ch.43 conversion ledger contract (tiers / stages / grey release / migration / completion) |
 | `schemas/experience-1.0.schema.json` | Experience record contract (six process kinds / five dimensions / distillation level / review horizon / digest) |
 | `schemas/paw-1.0.schema.json` | Micro-weight bundle manifest: layer limit / tag space / quantisation and reduction order / shadow equivalence / forbidden scopes / fallback |

@@ -418,6 +418,17 @@ def baseline_semantics(inst):
         errors.append("$.read_only: a writable baseline is a cache, not a floor — promotion, "
                       "self-healing and memory writes are forbidden during fallback (21.3c)")
 
+    # baseline_digest is the ANS-1 digest of core_transactions. It is the cache
+    # invalidation key of 4.8's fourth condition: cache follows the core SET, not
+    # the bundle label. A stale/forged digest would either clear cache on every
+    # re-sign or, worse, keep old answers after the core set actually changed.
+    if "baseline_digest" in inst:
+        want = "sha256:" + hashlib.sha256(
+            canonicalize(core).encode("utf-8")).hexdigest()
+        if inst["baseline_digest"] != want:
+            errors.append("$.baseline_digest: must be the ANS-1 digest of core_transactions "
+                          f"({want}); a mismatch invalidates cache on the wrong signal (4.8/21.3c)")
+
     drill = inst.get("drill") or {}
     if not drill.get("passed_at"):
         errors.append("$.drill.passed_at: an undrilled baseline is a hypothesis; the drill with "

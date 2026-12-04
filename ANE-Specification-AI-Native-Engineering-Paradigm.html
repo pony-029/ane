@@ -594,6 +594,8 @@ flowchart LR
   <div class="callout warn"><span class="lbl">Normative level</span><b>【MUST NOT】</b> reuse an existing verdict on a tag collision. <code>collision_policy</code> allows only <code>MISS_ON_COLLISION</code> — a collision counts as a miss and re-enters the full search.</div>
   <div class="callout warn"><span class="lbl">Normative level</span><b>【MUST】</b> include at least three elements in the cache key: the tag, the <code>extractor_id</code> version, and the rule-base version. A change in any of them invalidates the whole cache.</div>
   <div class="callout warn"><span class="lbl">Normative level</span><b>【MUST】</b> let a cache entry inherit the <code>review_after</code> of its source experience; when that experience retires, the derived entries must be cleared in cascade (aligned with the degradation linkage in 24.3 and the right to be forgotten in 24.4).</div>
+  <div class="callout warn"><span class="lbl">Normative level</span><b>【MUST】</b> additionally include <code>baseline_digest</code> in the cache key — the canonical digest of the baseline bundle's <code>core_transactions</code> (see 21.3c). On a baseline rollover, <b>only a change in <code>baseline_digest</code> triggers cascade invalidation</b>; re-signing, changing the owner, or bumping <code>issued_at</code> without changing the core set is not an invalidation condition.</div>
+  <p>The reason matches the previous clause but is easier to miss: the baseline bundle of 21.3c is the offline subset of rules, and letting cache keep answers keyed on the old baseline means answering a new world with the old floor. A content digest, not <code>bundle_id</code> or a version number, is used because a rollover often only re-signs or re-dates the bundle — invalidating on the ID would turn every re-sign into a pointless full cache flush, while invalidating on content clears only when the set of core transactions genuinely changes. This is the same criterion as the previous clause applied to a second component: <b>cache follows semantics, not labels.</b></p>
   <p>The third rule is the real incident source: <strong>a rule base updated while the cache stays warm answers the new world with the old rule's verdict.</strong> Nothing errors, nothing alerts; "we changed the rule and it did not take effect" simply becomes an unsolved case.</p>
   <div class="callout"><span class="lbl">First Fit and Best Fit</span>First Fit is the <strong>fast filter</strong> (stop at the first slot that satisfies the constraints); Best Fit is the <strong>fine adjustment</strong> (choose the cheapest candidate under the cost model). Choosing between them chooses <strong>how much budget to spend searching</strong>, not <strong>what the answer is</strong>.</div>
 
@@ -719,6 +721,23 @@ flowchart TB
   <ul>
     <li><b>【MUST NOT】</b> Use the adjudication path to promote a ghost conflict. A ghost conflict is fixed by repairing the signature (see the opening of this section); sending it to adjudication uses a rule to cover a modelling defect.</li>
     <li><b>【MUST】</b> A promotion bundle on the substitute path declares <code>evidence_path</code> = <code>ADJUDICATION_TRACE</code> and carries an <code>adjudication</code> object; without that declaration the bundle is treated as <code>REPRODUCTION</code> and still needs three independent reproductions.</li>
+  </ul>
+  <h4>4.10.2 Meta-criteria for evidence paths: what each value proves</h4>
+  <div class="callout quote"><code>evidence_path</code> has two values today, and a third — <code>CORPUS_REPLAY</code> (batch replay) — will eventually appear; semantically it sits between reproduction and adjudication. If extension is done by merely "adding a value to the enum", the gate becomes decorative. The right move is to write the <b>meta-criterion each value must satisfy</b> first, so extension is constrained by criteria rather than by an enumeration table. This clause does not pre-add an unimplemented value — what is reserved is the rule, not an empty drawer.</div>
+  <ul>
+    <li><b>【MUST】</b> every <code>evidence_path</code> value is registered in the enum of <code>schemas/promotion-1.0.schema.json</code> and declared in this specification with three things: ① what it proves (the question its evidence answers); ② which default criterion it relaxes; ③ its <b>irreplaceable evidence</b> (if that evidence fails, the path is unavailable). Missing any one is an undefined path and the gate rejects the bundle.</li>
+  </ul>
+  <div class="tw"><table>
+    <thead><tr><th>Value</th><th>What it proves</th><th>Default criterion relaxed</th><th>Irreplaceable evidence</th></tr></thead>
+    <tbody>
+      <tr><td><code>REPRODUCTION</code></td><td>observed independently several times under the same signature</td><td>none (default path; <code>stability_reps</code> ≥ 3 is not relaxed)</td><td>≥3 independent reproductions with agreeing conclusions</td></tr>
+      <tr><td><code>ADJUDICATION_TRACE</code></td><td>it errs nowhere in the corpus it is meant to govern</td><td>reproduction count 3→1 (an adjudication happens once)</td><td>full <code>conflict_corpus</code> coverage + zero regressions + replayable trace</td></tr>
+      <tr><td><code>CORPUS_REPLAY</code> (reserved, unimplemented)</td><td>a batch of historical traces yields unchanged verdicts under the rule</td><td>independence of reproductions (traces are historical)</td><td>corpus-size floor + replay-agreement threshold + version lock</td></tr>
+    </tbody>
+  </table></div>
+  <ul>
+    <li><b>【MUST NOT】</b> pre-write <code>CORPUS_REPLAY</code> into the enum before its implementation in the name of "forward compatibility". A value that can be used but has no criterion is more dangerous than no such path at all — someone will use it.</li>
+    <li><b>【MUST】</b> a new value lands together with its semantic interceptor and negative fixture; an enum-only extension with no interceptor is rejected (aligned with the treatment of <code>DECISION</code> in 4.7).</li>
   </ul>
   <p>A bundle on the substitute path — one reproduction, because the adjudication happened once:</p>
   <pre><code>{
@@ -1326,6 +1345,23 @@ sequenceDiagram
     <li><b>【MUST】</b> "State it as a number" requires the bound and its derivation; an adjective such as "limited impact" counts as unbounded.</li>
   </ul>
   <div class="callout quote"><b>Why these three</b>: they are the three independent dimensions of a consequence — <b>reversibility</b> (can it be taken back), <b>boundedness</b> (if not, how much can it damage), and <b>boundary crossing</b> (is the damage to something you own). None implies another, so none can stand in for another; and precisely because they are independent, the count of "no" answers is a meaningful ordering.</div>
+  <h4>9.2c Two D-grade axes: content classification and consequence grading</h4>
+  <div class="callout quote">The book has 110 D-grade references (measured: <code>tools/audit_dgrade.py</code>, 84 structural / 18 narrative / 8 active verdicts). Chapter 3 grades by <b>content type</b> (type system = D0, business code = D2, comments = D3); 9.2b grades by <b>consequence shape</b>. These are two orthogonal axes, not two versions of one axis. Without clarification, the same thing gets different grades in two places and the reader concludes the specification contradicts itself.</div>
+  <div class="tw"><table>
+    <thead><tr><th>Axis</th><th>Criterion</th><th>When used</th><th>Stability</th></tr></thead>
+    <tbody>
+      <tr><td><b>Content axis</b> (Chapter 3)</td><td>the target is type system / skeleton logic / surface logic / intent expression</td><td>build-time default grading, primitive definition table</td><td>stable, fixed by object type</td></tr>
+      <tr><td><b>Consequence axis</b> (9.2b three questions)</td><td>reversibility / boundedness / boundary crossing</td><td>run-time grading of a specific change</td><td>varies with concrete context</td></tr>
+    </tbody>
+  </table></div>
+  <ul>
+    <li><b>【MUST】</b> the content axis gives a <b>default grade</b> and the consequence axis applies an <b>upward correction</b>: the final grade is the higher of the two. Disagreement between the axes is not an error but information — it says a superficially surface-level content is heavier in consequence on this particular system.</li>
+    <li><b>【MUST】</b> disagreement is recorded: content-axis grade, consequence-axis grade, the reason for taking the higher and the evidence reference. Silent upward correction is forbidden, since "take the higher" would decay into a lazy "always pick the strictest".</li>
+    <li><b>【MUST NOT】</b> apply 9.2's authorisation action straight from the content axis without passing the consequence axis; "configuration is D2, so L1 review" ignores that some configuration (rate-limit parameters) affects global availability and is hard to roll back within seconds, making its real consequence D1.</li>
+    <li><b>【MUST】</b> D-grade annotations in historical audit records, the table of contents and tables are <b>legacy content-axis references</b>: they are not recomputed under 9.2b and not retroactively edited — they are records of the wording at the time, and rewriting them corrupts the audit. Recomputation targets run-time verdicts on specific changes only.</li>
+  </ul>
+  <div class="callout quote">A real divergence: Chapter 5.5 records "rate-limit parameters" as D1 configuration. On the content axis configuration is D2 (surface logic); on the consequence axis rate limiting can affect global availability and is hard to roll back within seconds, so D1 holds. Taking D1 is correct here, but the reason must be written as "upward correction on the consequence axis", not "configuration is simply D1" — the latter would make readers think Chapter 3's taxonomy is wrong.</div>
+  <p>The recomputation list is produced by <code>tools/audit_dgrade.py</code>, which lists active verdict lines for human checking. It is an auditor, not a gate, because editing legacy content-axis annotations is itself forbidden by this clause — automating that would only manufacture damage.</p>
 
   <h3>9.4 Approval fatigue: treat fatigue as a risk, not success as a licence</h3>
   <div class="callout quote">Relates to axiom four, human sovereignty, and to 9.2. At high frequency a human clicking "approve" hundreds of times a day is normal; once it becomes mechanical clicking, the last line of defence against self-deception is gone in all but name. This section handles that real risk — and the handling is precisely <b>not</b> to automate the approval away.</div>
@@ -1473,6 +1509,7 @@ flowchart TB
       <tr><td>Zombie-rule share</td><td>rules past their review horizon or without an owner / rules in service</td><td>= 0 (red line)</td></tr>
     </tbody>
   </table></div>
+  <div class="callout warn"><span class="lbl">Normative level</span><b>【MUST】 Boundary between this section's KPIs and the reverse metrics</b>: the four reverse metrics of 9.4 (authorisation decision latency / consecutive-approval rate / review-rejection rate / per-person daily count) are defined in 9.4 and their use is constrained in 9.5; they are <b>not part of this section's KPIs and must not be merged into this table</b>. The two kinds of number are opposite in nature: this table measures <b>system correctness</b> (red lines such as missed candidates and silent failures), while reverse metrics measure <b>whether the authorisation flow is turning a person into a mechanical clicker</b>. Placing them side by side invites the reader to apply the KPI intuition of "higher is better / lower is better" to reverse metrics — yet a high consecutive-approval rate is precisely a warning sign, not an optimisation target. No implementation may co-display the two on one dashboard, combine them into one score, or alarm them with a single threshold.</div>
   <h3>Anti-Pattern List (Explicit "Don'ts")</h3>
   <div class="tw"><table>
     <thead><tr><th>Anti-pattern</th><th>Harm</th><th>Correct practice</th></tr></thead>
@@ -1526,6 +1563,14 @@ flowchart TB
     </tbody>
   </table></div>
   <div class="callout quote"><span class="lbl">Selection Criteria</span>Use the Cerebellum when possible, not the Main Brain; synchronous when possible, not asynchronous (except self-repair / production changes, which must use an auditable async event chain); stream when possible (streamed content is not a verified conclusion); any side effect must explicitly carry an authorization credential and provenance identifier.</div>
+  <h3>13.3 Interaction pattern selection criteria</h3>
+  <ul>
+    <li><b>Use the Cerebellum when possible, not the Main Brain</b>: chain/routing first; planning/reflection only at D2/D3.</li>
+    <li><b>Synchronous when possible, not asynchronous</b>: async only for long tasks; but self-repair and production changes must go through an auditable async event chain.</li>
+    <li><b>Stream when possible</b>: human-facing output should stream first to reduce perceived latency, but streamed content is not considered a verified conclusion.</li>
+    <li><b>Any side effect must be explicit</b>: all tool calls and state writes must carry authorization credentials and provenance identifiers.</li>
+  </ul>
+
   <h3>13.4 Dual-Fold Collaboration</h3>
   <div class="callout quote"><span class="lbl">Corresponding to Axioms 5 and 6</span>The mandatory formalization of the "dual-layer confirmation interaction" of 9.3 at the interface: it defines how the machine presents judgment to the human, and how the human writes intent back. The interface must present two semantically isolated "folds"; mixing cognition and authorization in one layer is forbidden.</div>
   <div class="grid g2">
@@ -1967,6 +2012,7 @@ flowchart TB
   <pre><code>{
   "baseline_version": "1.0",
   "bundle_id": "base-core-2026-12",
+  "baseline_digest": "sha256:eb625f5b85e52a7a1a1d3e840a4b17618111b33f57f1517a7712cb7413b2df4d",
   "issued_at": "2026-12-01",
   "read_only": true,
   "signature": {
