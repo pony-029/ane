@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>ANE 规范 v0.12.0 · AI 原生软件生命体工程范式白皮书</title>
+<title>ANE 规范 v0.17.0 · AI 原生软件生命体工程范式白皮书（正式发布版）</title>
 <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
 <style>
   :root{
@@ -130,7 +130,7 @@
 <div class="layout">
 <aside>
   <div class="brand">AI Native Engineering</div>
-  <h1>ANE 规范 v0.16.0</h1>
+  <h1>ANE 规范 v0.17.0</h1>
   <div class="ver">AI 原生软件生命体工程范式 · 创建人 冯磊 · 正式发布版</div>
   <nav>
     <div class="grp">总纲</div>
@@ -196,7 +196,7 @@
 <main>
 <header class="hero">
   <div class="tagrow">
-    <span class="tag t-purple">ANE v0.12.0</span>
+    <span class="tag t-purple">ANE v0.17.0</span>
     <span class="tag t-blue">动静结合</span>
     <span class="tag t-teal">双脑协同</span>
     <span class="tag t-purple">记忆护城河</span>
@@ -209,7 +209,7 @@
   <p class="subtitle">ANE = <b>AI Native Engineering</b>。一套融合经典控制论（静态 / 小脑）与现代人工智能（动态 / 大脑）的通用范式。它把 AI 从"被使用"变为"被驾驭"，适用于一切构建 AI 原生软件的系统与团队，不绑定任何具体产品或框架。</p>
   <div class="meta">
     <span><b>创建人</b> 冯磊 · 原创范式与首席架构设计</span>
-    <span><b>版本</b> v0.12.0（第十四轮 · 小脑经验准入与过程沉淀）</span>
+    <span><b>版本</b> v0.17.0 · 正式发布版</span>
     <span><b>日期</b> 2026-11-21</span>
     <span><b>状态</b> 正式发布版</span>
   </div>
@@ -1307,6 +1307,7 @@ flowchart TD
   </table></div>
   <div class="callout warn"><span class="lbl">规范性等级</span><b>【必须】</b> 内容轴给出<b>默认级</b>，后果轴在其上做<b>就高校正</b>：最终级别 = 两轴中的较高者。两轴不一致时不是错误，而是信息——说明一个看似表层的内容在这台具体系统上后果更重。</div>
   <div class="callout warn"><span class="lbl">规范性等级</span><b>【必须】</b> 两轴不一致时须留痕：记录内容轴级别、后果轴级别、取高的理由与证据引用。禁止静默就高而不写理由，否则"就高"会退化成"永远选最严"的懒政。</div>
+  <div class="callout warn"><span class="lbl">规范性等级</span><b>【必须】</b> 取高封顶：就高只在同一轴内部或 D1↔D2 相邻级之间生效；后果轴升到 D0 时，"取高"自动失效——D0 是人类主权红线，不得由"两轴取较高者"这一机械规则触及。跨轴升 D0 必须额外满足两条：一是独立论证，显式回答 9.2b 三问并说明为何内容轴的默认级不足以约束该变更；二是人类双确认，由两名有权限的人类分别签字（非同一人的两次点击），记入授权台账。缺任一条件即维持内容轴默认级，不得就高。这条封顶把"取高"限定为校正工具，而非通往最高权限的万能升级通道。</div>
   <div class="callout warn"><span class="lbl">规范性等级</span><b>【禁止】</b> 按内容轴直接套用 9.2 的授权动作而不过后果轴；"配置是 D2 所以 L1 复核"忽略了某些配置（如限频参数）可影响全局稳定性，其实质后果达到 D1。</div>
   <div class="callout warn"><span class="lbl">规范性等级</span><b>【必须】</b> 历史审计记录、目录、表格中的 D 级标注为 <b>legacy 内容轴引用</b>，不按 9.2b 复算、不追改——它们是当时的口径记录，改写会让审计失真。复算只针对运行期的具体变更判定。</div>
   <div class="callout quote">一个真实的分歧例：第 5.5 章把"限频参数"记为 D1 级配置。按内容轴，配置属 D2（表层逻辑）；按后果轴，限频可影响全局可用性且难秒级回滚，判 D1 成立。此处最终级取 D1 是对的，但理由必须写成"按后果轴就高"，而非"配置本来就是 D1"——后者会让读者误以为第三章的分类错了。</div>
@@ -3932,7 +3933,7 @@ flowchart LR
 
 
 <footer>
-  <div>《ANE 规范：AI 原生软件生命体工程范式》v0.12.0 · 创建人 冯磊 ·</div>
+  <div>《ANE 规范：AI 原生软件生命体工程范式》v0.17.0 · 创建人 冯磊 · 正式发布版</div>
   <div style="margin-top:8px">ANE = AI Native Engineering · MD 与 HTML 双版本内容一致</div>
 </footer>
 </main>

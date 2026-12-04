@@ -438,6 +438,13 @@ def mutate_concept_drift(sandbox):
     path.write_text(text + "\n注：每次大脑调用消耗 Token 约 800。\n", encoding="utf-8")
 
 
+def mutate_concept_drift_expanded(sandbox):
+    """An expanded-register concept (memory hit rate) gets its denominator swapped."""
+    path = sandbox / ZH_FORMAL_MD
+    text = path.read_text(encoding="utf-8")
+    path.write_text(text + "\n注：记忆命中率的分母为全部决策总数。\n", encoding="utf-8")
+
+
 def mutate_concept_undefined(sandbox):
     """The denominator clause is deleted from a glossary definition."""
     path = sandbox / ZH_FORMAL_MD
@@ -459,6 +466,30 @@ def mutate_concept_undefined(sandbox):
     en.write_text(json.dumps(reg, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
+def mutate_version_drift(sandbox):
+    """One track's current-version marker drifts to a stale version -> must fail."""
+    path = sandbox / ZH_FORMAL_MD
+    text = path.read_text(encoding="utf-8")
+    path.write_text(text.replace("版本：**v0.17.0**", "版本：**v0.12.0**", 1),
+                    encoding="utf-8")
+
+
+def mutate_version_jump(sandbox):
+    """Phase arrow skips minor versions -> must fail NO-JUMP."""
+    path = sandbox / ZH_DEBUG_MD
+    text = path.read_text(encoding="utf-8")
+    path.write_text(text + "\n阶段：`v0.3.0 → v0.9.0` 越级递进。\n",
+                    encoding="utf-8")
+
+
+def mutate_version_narrative(sandbox):
+    """A narrative version mention (few versions) is prose, not a declaration."""
+    path = sandbox / "README.md"
+    text = path.read_text(encoding="utf-8")
+    path.write_text(text + "\n> **版本线说明**：仅归档里程碑 v0.5.0 与 v0.9.0。\n",
+                    encoding="utf-8")
+
+
 # id -> gate command (relative to sandbox/tools), expected rc, must-appear evidence
 GATE_COMMANDS = {
     "payload": ["validate_ntp.py"],
@@ -466,6 +497,7 @@ GATE_COMMANDS = {
     "dualformat": ["check_dual_format.py"],
     "whitelist": ["check_term_whitelist.py"],
     "concept": ["check_concept_consistency.py"],
+    "version": ["check_version_consistency.py"],
     "evidence_flow": ["../tests/test_evidence_flow.py"],
 }
 
@@ -737,10 +769,160 @@ CASES = [
         "mutate": mutate_concept_drift,
     },
     {
+        "id": "concept_drift_expanded",
+        "description": "扩容概念（记忆命中率）分母被偷换为全部决策，须被概念门禁拦截",
+        "gate": "concept", "expect": 1,
+        "evidence": "[CONCEPT-DRIFT]",
+        "mutate": mutate_concept_drift_expanded,
+    },
+    {
         "id": "concept_undefined",
         "description": "术语表删除口径短语后定义失效，概念门禁必须报未定义而非静默通过",
         "gate": "concept", "expect": 1,
         "evidence": "[CONCEPT-UNDEFINED]",
         "mutate": mutate_concept_undefined,
+    },
+    {
+        "id": "version_drift",
+        "description": "单轨当前版本回退到旧版，锁步门禁必须报 VERSION-DRIFT",
+        "gate": "version", "expect": 1,
+        "evidence": "[VERSION-DRIFT]",
+        "mutate": mutate_version_drift,
+    },
+    {
+        "id": "version_jump",
+        "description": "阶段箭头跨多级版本，门禁必须报 VERSION-JUMP",
+        "gate": "version", "expect": 1,
+        "evidence": "[VERSION-JUMP]",
+        "mutate": mutate_version_jump,
+    },
+]
+
+
+# ---------------------------------------------------------------------------
+# Positive self-certification controls (meta-gate, v0.17.0).
+#
+# Negative fixtures prove a gate FAILS when a defect is injected. They cannot
+# prove the inverse: that a gate does NOT fail on a LEGITIMATE state. A gate
+# that false-reds on a legal state is more dangerous than one that misses a
+# defect, because a false alarm trains people to disable the gate. Each case
+# below puts a gate into a legitimate-but-suspicious state and asserts it stays
+# GREEN (expect=0). `run_self_test.py` additionally asserts that every standing
+# gate has at least one such control — that coverage assertion is the "meta"
+# layer: no gate may be unguarded against its own misconfiguration.
+# ---------------------------------------------------------------------------
+
+def mutate_drop_debug_tracks(sandbox):
+    """Legitimate CI state: DEBUG tracks are gitignored and absent in a clone."""
+    for name in (ZH_DEBUG_MD, ZH_DEBUG_HTML):
+        p = sandbox / name
+        if p.exists():
+            p.unlink()
+
+
+def mutate_banned_substring(sandbox):
+    """A banned ASCII token appearing only inside a larger word is legitimate."""
+    with (sandbox / ZH_FORMAL_MD).open("a", encoding="utf-8") as fh:
+        fh.write("\nAll REQUIRED fields must be present before升格。\n")
+
+
+def mutate_source_annotated_token(sandbox):
+    """An undefined-looking token carrying a provenance tag is admissible."""
+    path = sandbox / ZH_FORMAL_MD
+    lines = path.read_text(encoding="utf-8").split("\n")
+    anchor = "**【必须】** 转换台账必须通过转换台账 Schema 校验"
+    idx = next(i for i, ln in enumerate(lines) if anchor in ln)
+    lines.insert(idx, "- **【必须】** 使用 `QuantumFoobarService` 组件【本文原创】。")
+    path.write_text("\n".join(lines), encoding="utf-8")
+
+
+def mutate_drop_concept_tracks(sandbox):
+    """Only one glossary track present -> canonical check legitimately SKIPs."""
+    for name in (ZH_DEBUG_MD, ZH_FORMAL_MD):
+        p = sandbox / name
+        if p.exists():
+            p.unlink()
+
+
+def mutate_benign_number_evolution(sandbox):
+    """A prose number changing is not concept drift (only narrowings are)."""
+    path = sandbox / ZH_FORMAL_MD
+    text = path.read_text(encoding="utf-8")
+    path.write_text(text + "\n本轮实测引用数为 113 处，随文档演进而变化。\n",
+                    encoding="utf-8")
+
+
+def mutate_clearing_idle(sandbox):
+    """Push current_round far past the last settlement to trigger the warning."""
+    path = sandbox / "schemas" / "structure-baseline.json"
+    reg = json.loads(path.read_text(encoding="utf-8"))
+    reg["policy"]["current_round"] = "v0.99.0"
+    path.write_text(json.dumps(reg, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
+# expect=0 is the defining property of a self-cert control.
+SELF_CERT_CASES = [
+    {
+        "id": "sc_payload_missing_debug",
+        "description": "正当缺席：CI 克隆无 gitignored DEBUG 轨，载荷门禁不得误红",
+        "gate": "payload", "expect": 0,
+        "evidence": "payloads valid",
+        "mutate": mutate_drop_debug_tracks,
+    },
+    {
+        "id": "sc_terms_word_boundary",
+        "description": "正当差异：禁词 UIR 仅作为 REQUIRED 的子串出现，不得误报",
+        "gate": "terms", "expect": 0,
+        "evidence": "0 violations",
+        "mutate": mutate_banned_substring,
+    },
+    {
+        "id": "sc_dualformat_missing_debug",
+        "description": "正当缺席：DEBUG 轨缺失时 G8 必须 SKIP 而非报差异",
+        "gate": "dualformat", "expect": 0,
+        "evidence": "0 divergent clauses, 0 new structural gaps",
+        "mutate": mutate_drop_debug_tracks,
+    },
+    {
+        "id": "sc_whitelist_source_tag",
+        "description": "正当差异：带【本文原创】来源标注的新标识应被豁免",
+        "gate": "whitelist", "expect": 0,
+        "evidence": "0 undefined",
+        "mutate": mutate_source_annotated_token,
+    },
+    {
+        "id": "sc_concept_missing_tracks",
+        "description": "正当缺席：少于两条术语轨时概念门禁应 SKIP 不误红",
+        "gate": "concept", "expect": 0,
+        "evidence": "0 divergence(s)",
+        "mutate": mutate_drop_concept_tracks,
+    },
+    {
+        "id": "sc_concept_number_evolution",
+        "description": "正当差异：数字随文档演进变化不是口径漂移，不得误报",
+        "gate": "concept", "expect": 0,
+        "evidence": "0 divergence(s)",
+        "mutate": mutate_benign_number_evolution,
+    },
+    {
+        "id": "sc_clearing_idle_warning",
+        "description": "清偿纪律：台账空转多轮须可见 warning，但不得阻断门禁（warning 非 error）",
+        "gate": "dualformat", "expect": 0,
+        "evidence": "[CLEARING-IDLE-WARN]",
+        "mutate": mutate_clearing_idle,
+    },
+    {
+        "id": "sc_version_missing_debug",
+        "description": "正当缺席：CI 克隆无 gitignored DEBUG 轨，版本门禁须 SKIP 而非误红",
+        "gate": "version", "expect": 0,
+        "evidence": "0 divergence(s)",
+        "mutate": mutate_drop_debug_tracks,
+    },
+    {
+        "id": "sc_version_narrative",
+        "description": "正当差异：README 叙述性提及少量版本号非完整声明，不得误报序列不完整",
+        "gate": "version", "expect": 0,
+        "evidence": "0 divergence(s)",
+        "mutate": mutate_version_narrative,
     },
 ]

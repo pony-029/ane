@@ -42,6 +42,7 @@ GATES = [
     ("dualformat", "check_dual_format.py", "main", "G8 双格式一致"),
     ("whitelist", "check_term_whitelist.py", "main", "术语白名单"),
     ("concept", "check_concept_consistency.py", "main", "跨章节概念一致性"),
+    ("version", "check_version_consistency.py", "main", "全范围版本一致性"),
 ]
 SELFTEST = ("selftest", "../tests/run_self_test.py", "main", "负向测试自检")
 ALL_GATES = GATES + [SELFTEST]

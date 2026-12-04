@@ -18,20 +18,20 @@ ANE（AI Native Engineering，AI 原生工程）是一套面向 AI Agent 时代�
 
 ## 当前版本
 
-**v0.16.0**（2026-12-04）— 把六条建议改形成可验证的契约与门禁。
+**v0.17.0**（2026-12-04）— 修正全范围版本不一致，并把上一轮五条建议改形成可验证的契约与门禁。
 
-第十八轮完成上一轮的全部下一步建议，六条里四条改形后落地——照字面做会分别导致凑数、破坏历史、空抽屉、无意义清缓存：
+第十九轮完成上一轮的全部下一步建议，并把用户指出的"全范围版本不一致 + v0.5 跳 v0.11"元层级缺陷一并修复：
 
-- **结构棘轮清偿纪律**：`structure-baseline.json` 增 `cleared` 台账，缺口离开 `pairs` 必须带 `method` / `reason` / `round`，无理由删除即红灯。本轮真实清偿 3 条（13.3 从 MD 源补回三轨 HTML；19.1 / 26.1 经核对 HTML 卡片与章导语确有等价内容，登记为等价渲染）。
-- **§9.2c 双 D 级轴**：第三章按内容类型分级（类型系统=D0、业务代码=D2），9.2b 按后果形状定级（三问）——两条正交轴而非一个版本。最终级取两轴较高者并留痕；110 处引用中 84 处结构性引用声明为 legacy 不改，由 `tools/audit_dgrade.py` 出待复核清单。
-- **§4.10.2 证据路径元判据**：每个 `evidence_path` 取值须声明证明什么 / 放宽什么 / 不可替代证据，三者缺一即拒收。不预先把未实现的 `CORPUS_REPLAY` 写入枚举——预留规则，不预留空抽屉。
-- **§4.8 第四条缓存失效条件**：缓存键纳入 `baseline_digest`（`core_transactions` 的 ANS-1 摘要）；基线换代只有核心集合变才失效，按内容摘要不按标签。新增 `schemas/baseline-1.0.schema.json` 字段与摘要篡改硬拦截。
-- **§12.1 反向指标隔离**：四项反向指标定义见 9.4、用途限制见 9.5，不得并入本节 KPI；明确两类数字性质相反，禁止混排计分。
-- **第五道常设门禁**：新增 `tools/check_concept_consistency.py` + `schemas/concept-consistency.json`，拦"同一概念跨章节含义漂移"这种 G8 盲区；成本口径固定为"分母=全部落地决策（含缓存命中）"。负向用例增至 39 条。
+- **全范围版本一致性**：新增第六道常设门禁 `tools/check_version_consistency.py` + `schemas/version-manifest.json`（单一真源）。八轨当前版本标记必须锁步等于 canonical `v0.17.0`（修复 HTML 轨停在 v0.12.0、英文轨停在 v0.13.0 的漂移）；阶段表禁止跨多级版本箭头；版本线说明须连续。投影器从 manifest 读版本，不再硬编码——杜绝再次漂移。
+- **版本线口径澄清**：发布线严格"每轮一版、顺次递进"（v0.0.1→v0.1.0→…→v0.17.0）；归档 30 轮计划里的 `v0.9.x` 是该计划**内部里程碑补丁号**，不是发布版本，两套口径不得混读——这消除了此前"v0.5.0 之后直接到 v0.11.0"的观感。
+- **门禁正向自证集**：每道常设门禁至少一条"正当缺席/正当差异"用例，断言合法状态不误红；`tests/run_self_test.py` 有覆盖率断言证明无门禁漏网（误报比漏报更危险——误报会训练用户关闭门禁）。
+- **清偿纪律可观测**：`cleared` 台账空转多轮出 `[CLEARING-IDLE-WARN]` warning，但不阻断门禁（warning 非 error）。
+- **活跃 D 级逐条复核**：`tools/audit_dgrade.py` 出待复核清单，稳定台账 `schemas/dgrade-review.json` 逐条记录 9 条活跃判定的复核结论（确认 / 元规则 / 历史叙述）；规范章节不再写死引用计数，只指向可复现的审计器口径，避免数字随条款改动漂移。
+- **概念台账扩容 + 取高封顶**：分母口径概念分批入账，每入一个配一条负向用例；§9.2c 跨轴升到 D0 须独立论证 + 人类双确认，禁止"取高"变万能升级通道。
 
-统一命令：`python tools/check_all.py --self-test`（5 道门禁 + 39 条用例）。
+统一命令：`python tools/check_all.py --self-test`（6 道门禁 + 负向用例与正向自证）。
 
-完整的版本演进与修订纪律见规范第三十四～三十七章；第十五轮 30 轮计划（逐轮级）见 DEBUG 开发版附录 Q。
+> **版本线说明**：发布线每轮一版顺次递进；README 上方"当前版本"永远是最新一轮。下方"版本演进"小节只归档里程碑（v0.5.0 等），中间的 v0.6.0–v0.16.0 逐轮细节见规范第三十四～三十七章与 DEBUG 开发版附录；归档计划内的 `v0.9.x` 补丁号属历史口径，不代表发布线跳跃。
 
 ## 文件清单
 
@@ -47,17 +47,20 @@ ANE（AI Native Engineering，AI 原生工程）是一套面向 AI Agent 时代�
 | `schemas/banned-terms.json` | 措辞禁令清单（口号 / 产品名 / 项目专名 / 过程痕迹） |
 | `tools/check_dual_format.py` | G8 门禁：条款级 + 字段行级 + 结构棘轮（含清偿台账校验） |
 | `tools/check_concept_consistency.py` | 概念一致性门禁：跨章节口径漂移 + 定义存活 |
-| `tools/audit_dgrade.py` | D 级引用审计器：110 处引用分类 + 活跃判定待复核清单（非门禁） |
+| `tools/audit_dgrade.py` | D 级引用审计器：实时引用分类 + 活跃判定待复核清单（非门禁） |
+| `schemas/dgrade-review.json` | D 级活跃判定复核台账：逐条结论（确认 / 元规则 / 历史叙述） |
 | `schemas/conversion-1.0.schema.json` | 第 43 章转换台账机器契约（分级 / 五阶段 / 灰度 / 迁移 / 完成判据） |
 | `schemas/experience-1.0.schema.json` | 经验记录机器契约（过程六分类 / 五维判据 / 蒸馏级别 / 复审期限 / 摘要） |
 | `schemas/paw-1.0.schema.json` | 微权重包清单：层限定 / 极标记空间 / 量化与归约序 / 影子等价 / 禁止域 / 降级 |
 | `schemas/promotion-1.0.schema.json` | 升格包契约：独立复现 / 人签范围 / 淬火判据 / 回滚方案 |
-| `schemas/concept-consistency.json` | 概念口径契约：关键量化概念的规范定义与禁止变体 |
+| `schemas/concept-consistency.json` | 概念口径契约：10 个量化概念的规范定义与禁止变体（含分母口径） |
 | `schemas/baseline-1.0.schema.json` | 基线包契约：核心事务集合 / 拒收面 / 回执通道 / 签名 / 兜底演练 |
 | `schemas/structure-baseline.json` | 结构负债台账：已登记的小节缺口，只许变短 |
 | `schemas/term-whitelist.json` | 术语白名单：规范性条款允许出现的技术标识清单 |
 | `tools/check_term_whitelist.py` | 白名单门禁：阻止未定义技术标识进入规范性条款 |
-| `tools/check_all.py` | 一键门禁：四类门禁统一入口与退出码（CI 单一入口） |
+| `tools/check_version_consistency.py` | 版本一致性门禁：八轨当前版本锁步 + 禁止跨级版本箭头（第六道常设门禁） |
+| `schemas/version-manifest.json` | 版本单一真源：canonical 版本、八轨标记、禁止跳跃模式、版本线序列 |
+| `tools/check_all.py` | 一键门禁：六道门禁统一入口与退出码（CI 单一入口） |
 | `tools/sync_sections.py` | 章节确定性投影：MD 段落 → 同一轨 HTML，支持 insert 与 replace（生成块不许手改） |
 | `.github/workflows/ane-gates.yml` | GitHub Actions：push/PR 自动执行 check_all |
 | `tests/fixtures.py` | 资产化负向用例：摘要篡改、Schema 越界、语义违规、未定义标识、措辞、双格式、缺轨 |
@@ -132,7 +135,7 @@ ANE（AI Native Engineering，AI 原生工程）是一套面向 AI Agent 时代�
 | Workflow | `ANE Gates`（id `425704765`，state `active`） |
 | 真实运行 | run `44869211636`，结论 `success`，时间 `2026-11-21T05:05:29Z`，提交 `fdc1882` |
 | 查询方式 | 只读 GitHub API：`GET /repos/pony-029/ane/actions/workflows/ane-gates.yml/runs` |
-| 本地等价验证 | 干净克隆仿真（无 DEBUG 轨）：五类门禁 5/5、负向用例 9/9 |
+| 本地等价验证 | 干净克隆仿真（无 DEBUG 轨）：六道门禁全绿、负向用例 42/42、正向自证 9/9 |
 | 分支保护 | **当前未设置**：API 返回 `401 Requires authentication`（无管理员令牌）；用 `GITHUB_TOKEN=... python tools/setup_branch_protection.py --apply` 启用，脚本会读回确认 |
 
-> 说明：上述真实运行发生在 v0.10.0 配置上；本版新增 `--self-test` 的配置已通过干净克隆仿真，推送后的新运行结论以 API 查询为准。
+> 说明：上表"真实运行"一行是 v0.10.0 配置下的**历史回执**，属当时口径的存档记录，不代表当前版本，也不表示发布线从 v0.5.0 跳到了 v0.10.0——发布线每轮一版、顺次递进，中间各轮详见规范第三十四～三十七章。当前版本见本文顶部；`-self-test` 与六道门禁的本地等价验证结论以本表"本地等价验证"行为准，推送后的新运行以 API 查询为准。

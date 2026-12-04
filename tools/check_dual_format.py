@@ -204,6 +204,63 @@ def load_structure_baseline():
     return json.loads(STRUCTURE_BASELINE.read_text(encoding="utf-8"))
 
 
+def _round_index(tag):
+    """Map a round label like 'v0.17.0' to an integer index (17) for comparison.
+
+    Returns None for an unparseable label so the caller can skip rather than
+    invent a comparison. Only the minor number matters: the ledger is keyed by
+    editorial rounds (v0.N.0), not patch releases.
+    """
+    m = re.fullmatch(r"v(\d+)\.(\d+)\.(\d+)", str(tag))
+    if not m:
+        return None
+    return int(m.group(1)) * 10000 + int(m.group(2))
+
+
+def check_clearing_discipline(registry):
+    """Emit a NON-FAILING warning when the clearing ledger has gone idle.
+
+    Suggestion ②(v0.17.0): the `cleared` ledger prevents an undocumented
+    deletion, but nothing made a *stalled* practice observable. If no gap has
+    been settled for `warn_after_idle_rounds` consecutive editorial rounds,
+    print `[CLEARING-IDLE-WARN]` so a reviewer must explain the idleness — but
+    do NOT increment failures: a warning that blocks CI would be switched off,
+    and an idle ledger is a discipline question, not a correctness defect.
+    Returns the number of warnings (always 0 failures).
+    """
+    policy = (registry or {}).get("policy", {}) or {}
+    current = policy.get("current_round")
+    threshold = policy.get("warn_after_idle_rounds")
+    if not current or not isinstance(threshold, int):
+        return 0
+    cur_idx = _round_index(current)
+    if cur_idx is None:
+        return 0
+    rounds = set()
+    for entries in (registry or {}).get("cleared", {}).values():
+        if not isinstance(entries, list):
+            continue
+        for e in entries:
+            if isinstance(e, dict):
+                idx = _round_index(e.get("round"))
+                if idx is not None:
+                    rounds.add(idx)
+    if not rounds:
+        # No settlement ever recorded — that is a real gap, warn once.
+        print(f"\n[CLEARING-IDLE-WARN] no cleared entry recorded at any round; "
+              f"current={current} (non-blocking warning)")
+        return 1
+    last = max(rounds)
+    # Round distance: index = major*10000 + minor, so v0.16.0 -> v0.17.0 is 1.
+    idle = cur_idx - last
+    if idle >= threshold:
+        print(f"\n[CLEARING-IDLE-WARN] ledger idle for {idle} round(s) "
+              f"(last settlement behind current {current}); "
+              f"review or record a reason (non-blocking warning)")
+        return 1
+    return 0
+
+
 def write_structure_baseline(registry):
     registry["pairs"] = {k: sorted(v) for k, v in sorted(registry["pairs"].items())}
     STRUCTURE_BASELINE.write_text(
@@ -329,6 +386,9 @@ def main():
         f, g = check_pair(m, h, args.verbose, registry)
         failures += f
         gaps += g
+    # Discipline warning (non-blocking): an idle clearing ledger must be
+    # explainable, but it never turns the gate red.
+    check_clearing_discipline(registry)
     print(f"\nG8 gate: {failures} divergent clauses, {gaps} new structural gaps")
     return 0 if failures == 0 else 1
 

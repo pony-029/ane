@@ -1,5 +1,10 @@
 {
   "version": "1.0",
+  "policy": {
+    "current_round": "v0.17.0",
+    "warn_after_idle_rounds": 2,
+    "note": "清偿纪律可观测指标：cleared 台账 round 分布若连续 warn_after_idle_rounds 轮无清偿，G8 门禁打印 [CLEARING-IDLE-WARN] 但不失败（warning 非 error）。让'没清'变成需要解释的事，但不阻断流水线。current_round 由每一轮发布时显式抬升，避免靠猜测当前轮次。"
+  },
   "note": "Registered structural debt for the G8 structure ratchet. Each entry is a Markdown `###` section whose heading does not reach the HTML body of that track. The gate fails when a NEW absence appears; it also fails when a registered absence is fixed and not removed, so the register can only shrink. Regenerate deliberately with `python tools/check_dual_format.py --write-baseline` and review the diff. Cleared entries are auditable settlements: a gap leaves `pairs` only by entering `cleared` with method/restored|equivalent, a non-trivial reason and the settling round. An undocumented or empty settlement fails the gate.",
   "pairs": {
     "ANE-Specification-AI-Native-Engineering-Paradigm.md": [

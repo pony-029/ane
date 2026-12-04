@@ -22,7 +22,7 @@ import tempfile
 HERE = pathlib.Path(__file__).resolve().parent
 REPO = HERE.parent
 sys.path.insert(0, str(HERE))
-from fixtures import CASES, GATE_COMMANDS  # noqa: E402
+from fixtures import CASES, SELF_CERT_CASES, GATE_COMMANDS  # noqa: E402
 
 COPY_SUFFIXES = {".md", ".html", ".json"}
 COPY_DIRS = ("tools", "schemas", "tests")
@@ -85,23 +85,49 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--json", action="store_true", help="emit JSON summary")
     ap.add_argument("--only", help="comma-separated case ids")
+    ap.add_argument("--no-self-cert", action="store_true",
+                    help="skip the positive self-certification controls")
     args = ap.parse_args(argv)
 
-    selected = CASES
+    all_cases = CASES + SELF_CERT_CASES
     if args.only:
         wanted = {x.strip() for x in args.only.split(",") if x.strip()}
-        unknown = wanted - {c["id"] for c in CASES}
+        unknown = wanted - {c["id"] for c in all_cases}
         if unknown:
             ap.error("unknown case(s): " + ", ".join(sorted(unknown)))
-        selected = [c for c in CASES if c["id"] in wanted]
+        selected = [c for c in all_cases if c["id"] in wanted]
+        selfcert = []
+    else:
+        selected = list(CASES)
+        selfcert = [] if args.no_self_cert else list(SELF_CERT_CASES)
 
-    results = [run_case(c) for c in selected]
+    neg_results = [run_case(c) for c in selected]
+    cert_results = [run_case(c) for c in selfcert]
+    results = neg_results + cert_results
     passed = sum(1 for r in results if r["passed"])
+
+    # Meta-gate: every standing gate must have at least one positive control,
+    # otherwise a gate could silently false-red and no test would notice.
+    coverage = {}
+    for c in SELF_CERT_CASES:
+        for gate in (c["gate"] if isinstance(c["gate"], list) else [c["gate"]]):
+            coverage.setdefault(gate, 0)
+            coverage[gate] += 1
+    standing = {g for g in GATE_COMMANDS if g != "evidence_flow"}
+    uncovered = sorted(standing - set(coverage))
+    coverage_ok = not uncovered
+
     if args.json:
         print(json.dumps({"passed": passed, "total": len(results),
+                          "negative": sum(1 for r in neg_results if r["passed"]),
+                          "negative_total": len(neg_results),
+                          "self_cert": sum(1 for r in cert_results if r["passed"]),
+                          "self_cert_total": len(cert_results),
+                          "self_cert_coverage": coverage,
+                          "uncovered_gates": uncovered,
                           "cases": results}, ensure_ascii=False, indent=2))
     else:
-        for r in results:
+        for r in neg_results:
             status = "PASS" if r["passed"] else "FAIL"
             print(f"[{status}] {r['id']} — {r['description']}")
             if r.get("error"):
@@ -111,8 +137,27 @@ def main(argv=None):
                       f"evidence={g['evidence']!r} found={g['evidence_found']}")
                 if not g["ok"]:
                     print("   tail:", g["tail"].replace("\n", " | ")[:300])
-        print(f"\nANE self-test: {passed}/{len(results)} negative cases behaved as expected")
-    return 0 if passed == len(results) else 1
+        print(f"\nANE self-test: {sum(1 for r in neg_results if r['passed'])}/"
+              f"{len(neg_results)} negative cases behaved as expected")
+        if cert_results:
+            print("\n-- positive self-certification controls (gate must stay GREEN) --")
+            for r in cert_results:
+                status = "PASS" if r["passed"] else "FAIL"
+                print(f"[{status}] {r['id']} — {r['description']}")
+                if r.get("error"):
+                    print("   ERROR:", r["error"])
+                for g in r["results"]:
+                    print(f"   {g['gate']}: rc={g['rc']} (expect {g['expected_rc']}), "
+                          f"evidence={g['evidence']!r} found={g['evidence_found']}")
+                    if not g["ok"]:
+                        print("   tail:", g["tail"].replace("\n", " | ")[:300])
+            print(f"ANE self-cert: {sum(1 for r in cert_results if r['passed'])}/"
+                  f"{len(cert_results)} gates stayed green on legitimate states")
+            print("self-cert coverage: " + ", ".join(f"{k}={v}" for k, v in sorted(coverage.items())))
+            if not coverage_ok:
+                print("[SELF-CERT-COVERAGE] gates without a positive control: " +
+                      ", ".join(uncovered))
+    return 0 if passed == len(results) and coverage_ok else 1
 
 
 if __name__ == "__main__":

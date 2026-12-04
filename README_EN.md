@@ -18,20 +18,20 @@ Three moats: **Cerebellum first** (high-frequency decisions cost zero tokens) ·
 
 ## Current version
 
-**v0.16.0** (2026-12-04) — turning six suggestions into verifiable contracts and gates.
+**v0.17.0** (2026-12-04) — fixing full-scope version inconsistency, and turning the previous round's five suggestions into verifiable contracts and gates.
 
-The eighteenth round completes every next-step suggestion from the previous round. Four of the six were reshaped — following them literally would have produced box-ticking, corrupted history, an empty drawer, or meaningless cache flushes:
+The nineteenth round completes every next-step suggestion from the previous round, and fixes the meta-level defect the user pointed out — "full-scope version inconsistency + v0.5 jumping to v0.11":
 
-- **Structure-ratchet clearing discipline**: `structure-baseline.json` gains a `cleared` ledger; a gap leaving `pairs` must carry `method` / `reason` / `round`, and an undocumented deletion fails. Three gaps were genuinely settled this round (13.3 restored from the Markdown source into all three HTML tracks; 19.1 / 26.1 adjudicated as equivalent renders after verifying the HTML card and chapter preamble really carry the content).
-- **§9.2c Two D-grade axes**: Chapter 3 grades by content type (type system = D0, business code = D2); 9.2b grades by consequence shape (three questions). Two orthogonal axes, not two versions of one. The final grade takes the higher of the two and records why; of 110 references, 84 structural ones are declared legacy and left untouched, with `tools/audit_dgrade.py` emitting a review list.
-- **§4.10.2 Evidence-path meta-criteria**: every `evidence_path` value must declare what it proves / what it relaxes / its irreplaceable evidence; missing any one is rejected. The unimplemented `CORPUS_REPLAY` is deliberately NOT added to the enum — reserve the rule, not an empty drawer.
-- **§4.8 Fourth cache-invalidation condition**: the cache key gains `baseline_digest` (the ANS-1 digest of `core_transactions`); a rollover invalidates only when the core set changes — cache follows semantics, not labels. New schema field and digest-tamper interceptor.
-- **§12.1 Reverse-metric isolation**: the four reverse metrics are defined in 9.4 and constrained in 9.5; they are not part of this section's KPIs and must not be merged or co-scored.
-- **Fifth standing gate**: `tools/check_concept_consistency.py` + `schemas/concept-consistency.json` catch cross-chapter meaning drift, a G8 blind spot; the cost metric's denominator is fixed to "all landed decisions (including cache hits)". Negative fixtures: 39.
+- **Full-scope version consistency**: new sixth standing gate `tools/check_version_consistency.py` + `schemas/version-manifest.json` (single source of truth). All eight tracks' current-version markers must lockstep to canonical `v0.17.0` (fixing the HTML tracks stalling at v0.12.0 and the English tracks at v0.13.0); phase tables forbid multi-minor version arrows; the version-line statement must be continuous. The projector reads the version from the manifest, never hardcodes it — preventing recurrence.
+- **Version-line disambiguation**: the release line is strictly "one version per round, sequential" (v0.0.1→v0.1.0→…→v0.17.0); `v0.9.x` inside the archived 30-round plan are that plan's **internal milestone patch numbers**, not release versions — the two namespaces must not be conflated. This removes the earlier impression that "v0.5.0 jumps straight to v0.11.0".
+- **Gate positive self-certification**: each standing gate has at least one "legitimate absence / legitimate difference" case asserting that legal states do not false-red; `tests/run_self_test.py` has a coverage assertion proving no gate escapes (false positives are more dangerous than misses — they train users to disable gates).
+- **Observable clearing discipline**: an idle `cleared` ledger emits `[CLEARING-IDLE-WARN]` after several rounds, but does not fail the gate (warning, not error).
+- **Active D-grade line-by-line review**: `tools/audit_dgrade.py` emits a review list; stable ledger `schemas/dgrade-review.json` records the review decision for each of the 9 active verdicts (confirmed / meta-rule / historical narrative). The normative chapter no longer freezes a reference count — it points only to the reproducible auditor output, so numbers cannot drift as clauses change.
+- **Concept-ledger expansion + higher-of cap**: denominator-style concepts are onboarded in batches, each with a negative case; §9.2c promoting across axes to D0 requires independent justification + dual human confirmation, so "take the higher" cannot become a universal upgrade channel.
 
-Unified command: `python tools/check_all.py --self-test` (5 gates + 39 cases).
+Unified command: `python tools/check_all.py --self-test` (6 gates + negative fixtures and positive self-certification).
 
-The full version evolution and revision discipline are specified in Chapters 34–37 of the specification; the fifteenth 30-round plan (round-level) is in Appendix Q of the DEBUG edition.
+> **Version-line note**: the release line advances one version per round; "Current version" above is always the newest round. The "Version evolution" section below archives only milestones (v0.5.0, etc.); the round-by-round detail for v0.6.0–v0.16.0 is in Chapters 34–37 of the specification and the DEBUG edition's appendices; `v0.9.x` patch numbers inside the archived plan are a historical namespace, not a release-line jump.
 
 ## File manifest
 
@@ -42,20 +42,23 @@ The full version evolution and revision discipline are specified in Chapters 34�
 | `ANE-Specification-AI-Native-Engineering-Paradigm.md` | English authoritative translation (Markdown) |
 | `ANE-Specification-AI-Native-Engineering-Paradigm.html` | English authoritative translation (HTML) |
 | `schemas/iop-1.0.schema.json` | IOP four-payload machine contract (card / envelope / suite / attestation) |
-| `schemas/concept-consistency.json` | Concept contracts: canonical definitions and forbidden variants for quantified concepts |
+| `schemas/concept-consistency.json` | Concept contracts: 10 quantified concepts with canonical definitions and forbidden variants (incl. denominator-style) |
 | `schemas/baseline-1.0.schema.json` | Baseline bundle contract: core set / refusal surface / receipt channel / signature / drill |
 | `schemas/structure-baseline.json` | Structural-debt register: registered section gaps, may only shrink |
 | `schemas/banned-terms.json` | Banned-term manifest (slogans / product names / project names / process traces) |
 | `tools/check_dual_format.py` | G8 gate: clause, field-row and structure ratchet (with clearing ledger) |
 | `tools/check_concept_consistency.py` | Concept gate: cross-chapter drift + definition survival |
-| `tools/audit_dgrade.py` | D-grade auditor: 110-reference classification + active-verdict review list (not a gate) |
+| `tools/audit_dgrade.py` | D-grade auditor: live reference classification + active-verdict review list (not a gate) |
+| `schemas/dgrade-review.json` | D-grade active-verdict review ledger: per-line decisions (confirmed / meta-rule / historical) |
 | `schemas/conversion-1.0.schema.json` | Ch.43 conversion ledger contract (tiers / stages / grey release / migration / completion) |
 | `schemas/experience-1.0.schema.json` | Experience record contract (six process kinds / five dimensions / distillation level / review horizon / digest) |
 | `schemas/paw-1.0.schema.json` | Micro-weight bundle manifest: layer limit / tag space / quantisation and reduction order / shadow equivalence / forbidden scopes / fallback |
 | `schemas/promotion-1.0.schema.json` | Promotion bundle: independent reproductions / endorsement scope / quench criteria / rollback plan |
 | `schemas/term-whitelist.json` | Term whitelist: technical identifiers permitted in normative clauses |
 | `tools/check_term_whitelist.py` | Whitelist gate: blocks undefined technical identifiers in normative clauses |
-| `tools/check_all.py` | Unified gate: one entry point and exit code for all four gates (CI entry point) |
+| `tools/check_version_consistency.py` | Version gate: eight-track current-version lockstep + no multi-minor arrows (sixth standing gate) |
+| `schemas/version-manifest.json` | Version single source of truth: canonical version, eight-track markers, forbidden jumps, version-line sequence |
+| `tools/check_all.py` | Unified gate: one entry point and exit code for all six gates (CI entry point) |
 | `tools/sync_sections.py` | Deterministic projector for new sections: hand-written MD block to the HTML of the same track (unique-anchor check, fails loudly on a missing anchor) |
 | `.github/workflows/ane-gates.yml` | GitHub Actions: runs check_all on push/PR |
 | `tests/fixtures.py` | Assetized negative cases: digest tamper, schema violation, semantic breach, undefined token, wording, dual-format, missing track |
@@ -130,7 +133,7 @@ The content of this specification is licensed under [CC BY 4.0](LICENSE) — fre
 | Workflow | `ANE Gates` (id `425704765`, state `active`) |
 | Real run | `44869211636`, conclusion `success`, at `2026-11-21T05:05:29Z`, commit `fdc1882` |
 | Query | read-only GitHub API: `GET /repos/pony-029/ane/actions/workflows/ane-gates.yml/runs` |
-| Local equivalent | fresh-clone simulation (no DEBUG tracks): 5/5 gates, 9/9 negative cases |
+| Local equivalent | fresh-clone simulation (no DEBUG tracks): all six gates green, 42/42 negative cases, 9/9 positive self-certifications |
 | Branch protection | **not enabled yet**: API returned `401 Requires authentication` (no admin token); run `GITHUB_TOKEN=... python tools/setup_branch_protection.py --apply`, which reads the state back |
 
-> The real run above used the v0.10.0 configuration. This version adds `--self-test`; its configuration was verified by a fresh-clone simulation, and the post-push run conclusion is authoritative via the API.
+> The "Real run" row above is a **historical receipt** under the v0.10.0 configuration — an archived record of that point in time, not the current version, and not evidence that the release line jumped from v0.5.0 to v0.10.0. The release line advances one version per round; see Chapters 34–37 of the specification for the intermediate rounds. The current version is at the top of this file; the local equivalent verification of `--self-test` and the six gates is the "Local equivalent" row above, and the post-push run conclusion is authoritative via the API.
